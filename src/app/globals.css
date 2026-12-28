@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Yep design tokens — single source of truth for the visual system.  */
+/*                                                                    */
+/* NOTE (Stage 01): the colour values below are a PROVISIONAL,        */
+/* accessibility-verified palette (all pairs pass WCAG AA, see        */
+/* docs/decisions/0002-provisional-design-tokens.md). When the        */
+/* product owner supplies the official brand palette, only the values */
+/* in :root and [data-theme="dark"] change — the token structure,     */
+/* utility names and components stay stable.                          */
+/*                                                                    */
+/* Strictly prohibited by the design direction: gradients,            */
+/* glassmorphism, decorative animation. Everything here is flat,      */
+/* warm and deliberate.                                               */
+/* ------------------------------------------------------------------ */
+
+:root {
+  /* Surfaces */
+  --canvas: #faf7f2;            /* page background: warm paper        */
+  --surface: #ffffff;           /* cards and raised surfaces          */
+  --surface-muted: #f4efe7;     /* alternating bands, subtle fills    */
+  --border: #e7e0d4;
+  --border-strong: #d6cdbc;
+
+  /* Ink (text) */
+  --ink: #241d17;               /* primary text                       */
+  --ink-secondary: #5d544a;     /* secondary text, body copy          */
+  --ink-tertiary: #5d544a;      /* reserved alias; keep AA contrast   */
+
+  /* Accent — ember (warm, confident, personal) */
+  --accent: #c2410c;            /* graphic accents, focus rings       */
+  --accent-strong: #9a3412;     /* small text, primary button bg      */
+  --accent-strong-hover: #7c2d12;
+  --accent-soft: #faeadd;       /* chips, callout backgrounds         */
+  --accent-border: #ecc9ae;
+
+  /* Positive — progress green */
+  --positive: #0e7a5f;
+  --positive-soft: #e3f1ec;
+
+  /* Danger */
+  --danger: #b3261e;
+  --danger-hover: #8f1d16;
+  --danger-soft: #f9e5e3;
+
+  /* Focus */
+  --ring: #c2410c;
+
+  /* Radii — rounded, friendly */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-card: 1.25rem;
+
+  /* Shadows — soft, low, never corporate-heavy */
+  --shadow-card: 0 1px 2px rgb(36 29 23 / 0.05), 0 10px 30px -18px rgb(36 29 23 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(36 29 23 / 0.06), 0 16px 40px -20px rgb(36 29 23 / 0.24);
+
+  /* Motion — subtle interaction feedback only */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+
+/* Dark theme values are defined now so the token structure is complete;
+   the theme switch ships with user settings (later stage). */
+[data-theme="dark"] {
+  --canvas: #17120e;
+  --surface: #211a14;
+  --surface-muted: #2a221b;
+  --border: #38302a;
+  --border-strong: #4a3f36;
+
+  --ink: #f2ece3;
+  --ink-secondary: #b9ac9c;
+  --ink-tertiary: #b9ac9c;
+
+  --accent: #e8703c;
+  --accent-strong: #f0925e;
+  --accent-strong-hover: #f5a87c;
+  --accent-soft: #3a2417;
+  --accent-border: #59311b;
+
+  --positive: #3bbf97;
+  --positive-soft: #14301f;
+
+  --danger: #f27066;
+  --danger-hover: #f68880;
+  --danger-soft: #391712;
+
+  --ring: #e8703c;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -18px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 40px -20px rgb(0 0 0 / 0.7);
+
+  color-scheme: dark;
+}
+
+/* Expose tokens to Tailwind utilities (text-ink, bg-surface, ...).   */
+@theme inline {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-montserrat), var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-strong-hover: var(--accent-strong-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+
+  --color-ring: var(--ring);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-card: var(--radius-card);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+
+  --ease-out-soft: var(--ease-out-soft);
+
+  /* Typography scale — fluid display sizes, stable reading sizes */
+  --text-display: clamp(2.5rem, 4.5vw + 1rem, 3.75rem);
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.02em;
+  --text-h1: clamp(2rem, 3vw + 1rem, 2.75rem);
+  --text-h1--line-height: 1.15;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h2: clamp(1.625rem, 2vw + 0.75rem, 2.125rem);
+  --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.015em;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.35;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Visible, consistent focus indicator everywhere */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
+}
+
+/* Respect reduced-motion preferences (accessibility standard) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
