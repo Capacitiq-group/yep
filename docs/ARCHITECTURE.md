@@ -1,7 +1,8 @@
 # Yep — Architecture
 
-Status: **Stage 01 — Foundations**. This document describes what exists
-today and the conventions every later stage must follow.
+Status: **Stage 02 — Accounts & database foundation**. This document
+describes what exists today and the conventions every later stage must
+follow.
 
 ## 1. System at a glance
 
@@ -10,6 +11,8 @@ Browser (React 19 / Next.js App Router)
   │  pages & client components — never hold secrets
   ▼
 Next.js on Vercel (Node runtime)
+  ├── src/proxy.ts                    — Supabase session refresh + optimistic
+  │                                     route guards (NOT the permission boundary)
   ├── Route handlers / Server Actions  — thin controllers: validate, authorise, delegate
   ├── src/server/*                     — business logic (services, authorisation)
   └── src/lib/*                        — integration boundaries (the ONLY vendor callers)
@@ -29,23 +32,27 @@ else.
 
 | Path | Purpose |
 | --- | --- |
-| `src/app/` | Routes, layouts, error/loading/not-found states. Route handlers under `src/app/api/` when the first API surface appears. |
-| `src/components/ui/` | Reusable presentational components (Button, Card, Badge, Container). State-complete: hover, focus, pressed, disabled, loading. |
-| `src/components/layout/` | Layout chrome (site header, footer). App-shell chrome joins with the first authenticated screens. |
+| `src/app/` | Route groups: `(marketing)` public pages, `(auth)` account screens, `(application)` guarded app area. Route handlers under `src/app/auth/` for email-link confirmation. |
+| `src/proxy.ts` | Next.js 16 proxy (formerly middleware): session cookie maintenance + optimistic route guards. |
+| `src/components/ui/` | Reusable presentational components (Button, Card, Badge, Container, Input, Select, PasswordInput, Checkbox, Field, Alert, SubmitButton). State-complete: hover, focus, pressed, disabled, loading. |
+| `src/components/layout/` | Layout chrome (site header with streamed session menu, app header, footer). |
 | `src/config/` | Product identity strings and navigation models. |
-| `src/lib/supabase/` | Browser, server (anon + cookies) and admin (service-role) clients; generated database types. |
+| `src/lib/supabase/` | Browser, server (anon + cookies), proxy and admin (service-role) clients; shared config gate; generated database types. |
+| `src/lib/auth/` | Auth-specific pure logic: safe redirects, error copy, action-state shape. |
+| `src/lib/validation/` | Shared Zod schemas (auth forms, profile, preferences, avatar rules) used by client AND server. |
 | `src/lib/ai/` | DeepSeek boundary. Credit metering wraps calls here — never beside them. |
 | `src/lib/email/` | Resend boundary. |
 | `src/lib/payments/` | Paystack boundary + webhook signature verification. |
 | `src/lib/env.ts` | Environment variable registry + safe accessors. |
 | `src/lib/errors.ts` | Shared error classes (`EnvVarMissingError`, `IntegrationError`). |
 | `src/lib/utils/` | Small helpers (`cn`). |
-| `src/lib/validation/` | Input schemas (introduced with the first forms). |
+| `src/server/auth/` | Session access (`requireUser`), auth server actions, profile/preferences services, avatar service, activity logging. |
 | `src/server/` | Server-side business logic (see `src/server/README.md`). |
-| `src/types/` | Cross-cutting shared types (`Result`, helpers). Domain types arrive with their owning stages. |
-| `supabase/` | SQL migrations (`migrations/`) and Supabase notes. |
+| `src/types/` | Cross-cutting shared types (`Result`, helpers). |
+| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets). |
+| `supabase/tests/` | Executable migration/RLS verification harness (88 assertions). |
 | `tests/` | Vitest unit tests + shared stubs. |
-| `docs/` | Architecture, product rules, decision records. |
+| `docs/` | Architecture, product rules, decision records, Supabase setup. |
 
 ## 3. Module map (product modules → architectural homes)
 
@@ -89,18 +96,62 @@ intentionally avoided.
   `server-only` import guard at build time.
 - `.env.local` is git-ignored; `.env.example` documents every variable.
 
-## 5. Error handling strategy
+## 5. Authentication model (Stage 02)
+
+- **Provider:** Supabase Auth, email + password. No mock or local-only
+  auth anywhere.
+- **Sessions:** httpOnly, SameSite cookies maintained by
+  `src/proxy.ts` (the @supabase/ssr refresh pattern). Expired refresh
+  tokens degrade to "signed out", never to a broken page.
+- **Identity source:** `src/server/auth/session.ts` derives identity
+  from `auth.getUser()` (verified with the Auth server) — never from
+  browser-supplied ids. Server components call `requireUser()`.
+- **Route matrix:** `/app/**` requires a session; `/reset-password`
+  requires the recovery session; `/login`, `/register`,
+  `/forgot-password` bounce signed-in users; everything else is public.
+  The proxy is the optimistic layer; the `(application)` layout and
+  every protected page re-verify server-side.
+- **Email flows:** signup confirmation and password recovery both land
+  on `/auth/confirm?token_hash=…` (cross-browser-safe) or
+  `/auth/callback?code=…` (same-browser). Expired/invalid links land
+  on honest error states, never raw vendor errors.
+- **Login/recovery responses are enumeration-safe** (fixed copy).
+  Registration duplicate handling is the documented exception; see the
+  stage report and `src/lib/auth/errors.ts`.
+- **Activity log:** coarse, append-only, identity stamped by the
+  database function from the JWT — never from client input.
+
+## 6. Data model (Stage 02)
+
+`supabase/migrations/0001_user_foundation.sql` establishes:
+
+| Table | Ownership | Client access |
+| --- | --- | --- |
+| `user_profiles` | one row per auth user (FK cascade) | select/insert/update **own row**; column grants exclude `account_status`, `onboarding_completed`, audit timestamps |
+| `user_preferences` | one row per user | select/insert/update own row |
+| `user_subscriptions` | one live row per user (partial unique index) | select own row only — writes are service-role |
+| `user_roles` | `(user_id, role)`; every account starts as `user` | select own roles only — no client write path exists |
+| `user_activity_log` | append-only | select own rows; inserts via `log_user_activity()` (definer function, JWT identity) or service role |
+
+All five tables: RLS enabled, blanket grants revoked, policies scoped
+to `auth.uid()`. Every claim in this table is enforced by the
+executable harness in `supabase/tests/run-local-tests.mjs`.
+
+## 7. Error handling strategy
 
 - Boundaries raise `IntegrationError` (vendor failures) and
   `EnvVarMissingError` (configuration); both carry integration name and
   HTTP status where applicable.
+- Server actions return the shared `FormActionState` — field errors,
+  general alerts and success confirmations; raw vendor errors stay in
+  server logs (`src/lib/auth/errors.ts` maps codes to user copy).
 - Services return `Result<T>` for expected business failures; thrown
   errors are reserved for exceptional states.
 - UI states required everywhere: loading, empty, error, disabled —
   components in `src/components/ui/` already implement the full
   interaction-state standard.
 
-## 6. Product rules with architectural consequences
+## 8. Product rules with architectural consequences
 
 See `docs/product-rules.md` for the full list. Highlights that shape
 code: AI credits are consumed only by real DeepSeek calls (metered in
@@ -109,32 +160,45 @@ historical progress is append-only in spirit — updates require user
 approval; completed vs partial activity states are always
 distinguishable; inactivity never erases records.
 
-## 7. Security model
+## 9. Security model
 
 1. **RLS is the permission boundary.** Every user table gets RLS scoped
    to `auth.uid()`; service-role access is restricted to trusted admin
    jobs via `src/lib/supabase/admin.ts`.
 2. **Server-side authorisation.** Permission checks live in services
    and route handlers; client-side UI restrictions are never the only
-   control.
-3. **Webhook integrity.** Paystack webhooks are verified against the
+   control. Identity comes from the verified session, never the browser.
+3. **Privilege escalation is structural-impossible by design:** no
+   client write grants or policies exist on `user_roles` or
+   `user_subscriptions`, and column grants fence profile fields.
+4. **Webhook integrity.** Paystack webhooks are verified against the
    raw body with HMAC-SHA512 in constant time before parsing.
-4. **No secrets in the repo.** `.env*` is git-ignored (except
+5. **No secrets in the repo.** `.env*` is git-ignored (except
    `.env.example`, which holds empty values only).
-5. **Input validation** happens at trust boundaries; the validation
-   module fills in with the first forms.
+6. **Redirect safety.** Every `?next=` passes `parseSafeRedirect`
+   (same-origin internal paths only; auth pages rejected to prevent
+   loops).
+7. **Storage privacy.** Private buckets; objects must live in the
+   owner's uid folder (enforced by policy), rendered via short-lived
+   signed URLs.
+8. **Verified claims.** The RLS/privilege model is asserted
+   automatically by `supabase/tests/run-local-tests.mjs` (88 checks).
 
-## 8. Testing strategy
+## 10. Testing strategy
 
 - Unit tests (Vitest) cover boundaries and pure logic: env handling,
   vendor clients (missing-config + happy paths with mocked `fetch`),
-  signature verification, shared utils. Run with `npm test`.
+  signature verification, shared utils, validation schemas, safe
+  redirects, auth error mapping. Run with `npm test`.
+- Database tests (`npm run db:test`) apply migrations to a real
+  PostgreSQL (local via the Supabase stub, or remote against a project)
+  and assert schema, triggers, RLS, grants and cascades.
 - `npm run typecheck`, `npm run lint`, `npm run build` gate every
   stage.
 - Browser-based checks cover rendered output and interaction states
   where tooling allows; limitations are reported honestly.
 
-## 9. Portability
+## 11. Portability
 
 The stack is chosen to stay replaceable: business logic is
 framework-plain (async functions), vendors are wrapped behind

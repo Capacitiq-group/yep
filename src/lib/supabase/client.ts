@@ -1,7 +1,8 @@
 import { createBrowserClient } from "@supabase/ssr";
 
-import { envVars, getEnv } from "@/lib/env";
 import { EnvVarMissingError } from "@/lib/errors";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import type { Database } from "@/lib/supabase/database.types";
 
 /**
  * Supabase client for Browser Components (anon key, RLS applies).
@@ -11,21 +12,18 @@ import { EnvVarMissingError } from "@/lib/errors";
  * requires configuration.
  */
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    getEnv(envVars.supabaseUrl) && getEnv(envVars.supabaseAnonKey)
-  );
+  return getSupabaseConfig() !== undefined;
 }
 
 export function createClient() {
-  const url = getEnv(envVars.supabaseUrl);
-  const anonKey = getEnv(envVars.supabaseAnonKey);
+  const config = getSupabaseConfig();
 
-  if (!url || !anonKey) {
+  if (!config) {
     throw new EnvVarMissingError("Supabase (browser client)", [
-      envVars.supabaseUrl,
-      envVars.supabaseAnonKey,
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     ]);
   }
 
-  return createBrowserClient(url, anonKey);
+  return createBrowserClient<Database>(config.url, config.anonKey);
 }

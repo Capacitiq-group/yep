@@ -1,10 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Nunito } from "next/font/google";
 
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
-import { siteConfig } from "@/config/site";
-
 import "./globals.css";
 
 /* Nunito: body copy — rounded, warm, highly readable.
@@ -22,17 +18,17 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
+  metadataBase: new URL(siteUrlForMetadata()),
   title: {
     default: "Yep — shows up and keeps your story going",
     template: "%s · Yep",
   },
-  description: siteConfig.description,
-  applicationName: siteConfig.name,
+  description: siteDescription(),
+  applicationName: "Yep",
   openGraph: {
     title: "Yep — shows up and keeps your story going",
-    description: siteConfig.description,
-    siteName: siteConfig.name,
+    description: siteDescription(),
+    siteName: "Yep",
     type: "website",
   },
 };
@@ -41,6 +37,11 @@ export const viewport: Viewport = {
   themeColor: "#faf7f2",
 };
 
+/**
+ * Root layout carries fonts and metadata only. Page chrome lives in
+ * route groups: (marketing) for public pages, (auth) for the account
+ * screens, (application) for the signed-in area.
+ */
 export default function RootLayout({
   children,
 }: {
@@ -49,12 +50,18 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${nunito.variable} ${montserrat.variable}`}>
       <body className="flex min-h-dvh flex-col bg-canvas font-sans text-ink antialiased">
-        <SiteHeader />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+        {children}
       </body>
     </html>
   );
+}
+
+function siteDescription(): string {
+  return (
+    "Yep is an intelligent personal progress platform. Turn ambitions into living journeys, receive practical daily guidance, adapt plans when circumstances change, and document genuine progress."
+  );
+}
+
+function siteUrlForMetadata(): string {
+  return process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
 }

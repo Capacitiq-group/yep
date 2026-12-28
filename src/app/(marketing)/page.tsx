@@ -1,14 +1,15 @@
+import Link from "next/link";
+
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { siteConfig } from "@/config/site";
 
 /**
- * Foundations-release landing page. States the product identity and the
- * Season Story concept, and demonstrates the design-token system.
- * Deliberately NOT a product screen: onboarding, templates and the app
- * shell arrive in their own stages.
+ * Landing page. States the product identity and the Season Story
+ * concept, demonstrates the design-token system, and routes new users
+ * into the real registration/sign-in flows (Stage 02).
  */
 
 interface StoryCard {
@@ -65,20 +66,20 @@ const notItems = [
 
 const releaseItems = [
   {
+    title: "Accounts & security",
+    body: "Registration with verified email, sign-in, password recovery, protected routes and Row Level Security on every user table.",
+  },
+  {
+    title: "Your profile",
+    body: "Display name, time zone, country and language, preferences and a private avatar — the identity layer the whole product stands on.",
+  },
+  {
     title: "Design system",
     body: "Design tokens, Nunito and Montserrat typography, rounded bento cards and the full interaction-state standard.",
   },
   {
-    title: "App architecture",
-    body: "Next.js App Router in strict TypeScript, clean folder structure, layouts and routing foundations.",
-  },
-  {
     title: "Integration boundaries",
     body: "Supabase, DeepSeek, Resend and Paystack prepared as server-side, credential-safe modules.",
-  },
-  {
-    title: "Quality gates",
-    body: "ESLint, type checking, Vitest and the production build wired into the workflow from day one.",
   },
 ];
 
@@ -88,7 +89,7 @@ export default function HomePage() {
       {/* Hero */}
         <section className="py-16 sm:py-24">
           <Container className="mx-auto max-w-3xl text-center">
-            <Badge variant="accent">Stage 01 &middot; Foundations release</Badge>
+            <Badge variant="accent">Stage 02 &middot; Accounts &amp; foundation</Badge>
             <h1 className="mt-6 font-display text-display font-extrabold text-balance text-ink">
               ChatGPT answers when you ask.{" "}
               <span className="text-accent-strong">
@@ -105,12 +106,20 @@ export default function HomePage() {
               {siteConfig.promise}
             </p>
             <div className="mt-10 flex flex-col items-center gap-3">
-              <Button size="lg" disabled aria-describedby="cta-note">
-                Start your first season
-              </Button>
-              <p id="cta-note" className="max-w-md text-sm text-ink-secondary">
-                Product screens arrive in upcoming stages &mdash; this release
-                establishes the foundations they will stand on.
+              <div className="flex flex-col items-center gap-3 sm:flex-row">
+                <Link href="/register" className={buttonStyles("primary", "lg")}>
+                  Create your account
+                </Link>
+                <Link
+                  href="/login"
+                  className="text-sm font-bold text-accent-strong hover:underline"
+                >
+                  Already have an account? Sign in
+                </Link>
+              </div>
+              <p className="max-w-md text-sm text-ink-secondary">
+                Product screens arrive in upcoming stages — this release
+                establishes the verified accounts they will stand on.
               </p>
             </div>
           </Container>
@@ -194,13 +203,13 @@ export default function HomePage() {
           </Container>
         </section>
 
-        {/* Foundations release contents */}
+        {/* Release contents */}
         <section className="border-t border-border bg-surface-muted py-16 sm:py-24">
           <Container>
             <div className="max-w-2xl">
               <Badge variant="outline">This release</Badge>
               <h2 className="mt-4 font-display text-h2 font-extrabold text-ink">
-                Inside the foundations release
+                Inside this release
               </h2>
               <p className="mt-3 text-lg leading-relaxed text-ink-secondary">
                 Everything below is real and verified &mdash; not scaffolding

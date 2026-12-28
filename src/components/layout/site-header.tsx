@@ -1,9 +1,10 @@
+import { Suspense } from "react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { primaryNav } from "@/config/navigation";
-import { siteConfig } from "@/config/site";
+import { UserMenu } from "@/components/layout/user-menu";
 
 export function SiteHeader() {
   return (
@@ -33,18 +34,23 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-3">
           <Badge variant="accent" className="max-sm:hidden">
-            Stage 01 · Foundations
+            Stage 02 · Accounts
           </Badge>
-          <a
-            href={siteConfig.repository}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-bold text-ink-secondary hover:text-ink"
-          >
-            GitHub
-          </a>
+          {/* Session state streams in without blocking the static shell. */}
+          <Suspense fallback={<HeaderAuthFallback />}>
+            <UserMenu />
+          </Suspense>
         </div>
       </Container>
     </header>
+  );
+}
+
+/** Same shape as the rendered state so the swap doesn't jump. */
+function HeaderAuthFallback() {
+  return (
+    <div className="flex items-center gap-3" aria-hidden="true">
+      <span className="h-11 w-24" />
+    </div>
   );
 }

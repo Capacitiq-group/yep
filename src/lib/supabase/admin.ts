@@ -4,6 +4,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 import { envVars, getEnv, requireEnv } from "@/lib/env";
 import { EnvVarMissingError } from "@/lib/errors";
+import type { Database } from "@/lib/supabase/database.types";
 
 /**
  * Service-role Supabase client — BYPASSES ROW LEVEL SECURITY.
@@ -32,7 +33,7 @@ export function createAdminClient() {
     ]);
   }
 
-  return createSupabaseClient(url, serviceRoleKey, {
+  return createSupabaseClient<Database>(url, serviceRoleKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

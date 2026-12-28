@@ -18,7 +18,7 @@ export async function SiteFooter() {
           &ldquo;{siteConfig.principle}&rdquo;
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary">
-          <p>&copy; {new Date().getFullYear()} Yep. Foundations release &mdash; stage 01 of 20.</p>
+          <p>&copy; {new Date().getFullYear()} Yep. Accounts release &mdash; stage 02 of 20.</p>
           <p>Next.js on Vercel &middot; Supabase backend</p>
         </div>
       </Container>
