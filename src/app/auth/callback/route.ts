@@ -38,5 +38,5 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.redirect(new URL(parseSafeRedirect(next, "/app"), requestUrl));
+  return NextResponse.redirect(new URL(parseSafeRedirect(next, "/app/now"), requestUrl));
 }

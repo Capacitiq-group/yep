@@ -18,7 +18,7 @@ const BLOCKED_PREFIXES = [
   "/auth/",
 ] as const;
 
-const DEFAULT_REDIRECT = "/app";
+const DEFAULT_REDIRECT = "/app/now";
 
 export function isSafeRedirectPath(value: unknown): value is string {
   if (typeof value !== "string") return false;

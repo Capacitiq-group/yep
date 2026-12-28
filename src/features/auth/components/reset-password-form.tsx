@@ -27,7 +27,7 @@ export function ResetPasswordForm() {
         <Alert variant="success" title={state.title ?? "Password updated"}>
           {state.message}
         </Alert>
-        <Link href="/app" className="self-start font-bold text-accent-strong hover:underline">
+        <Link href="/app/now" className="self-start font-bold text-accent-strong hover:underline">
           Continue into Yep →
         </Link>
       </div>

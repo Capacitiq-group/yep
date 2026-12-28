@@ -1,6 +1,6 @@
 # Yep — Architecture
 
-Status: **Stage 02 — Accounts & database foundation**. This document
+Status: **Stage 04 — Application shell & navigation**. This document
 describes what exists today and the conventions every later stage must
 follow.
 
@@ -35,8 +35,8 @@ else.
 | `src/app/` | Route groups: `(marketing)` public pages, `(auth)` account screens, `(application)` guarded app area. Route handlers under `src/app/auth/` for email-link confirmation. |
 | `src/proxy.ts` | Next.js 16 proxy (formerly middleware): session cookie maintenance + optimistic route guards. |
 | `src/components/ui/` | Reusable presentational components (Button, Card, Badge, Container, Input, Select, PasswordInput, Checkbox, Field, Alert, SubmitButton). State-complete: hover, focus, pressed, disabled, loading. |
-| `src/components/layout/` | Layout chrome (site header with streamed session menu, app header, footer). |
-| `src/config/` | Product identity strings and navigation models. |
+| `src/components/layout/` | Layout chrome: public site header, app header (mobile/tablet) and the `layout/app/` shell parts — sidebar, sidebar nav, mobile bottom nav, account menu, page header, hash scroll. |
+| `src/config/` | Product identity strings and the central navigation model (`appNavItems` — the single source of truth for routes, labels, icons and page titles). |
 | `src/lib/supabase/` | Browser, server (anon + cookies), proxy and admin (service-role) clients; shared config gate; generated database types. |
 | `src/lib/auth/` | Auth-specific pure logic: safe redirects, error copy, action-state shape. |
 | `src/lib/validation/` | Shared Zod schemas (auth forms, profile, preferences, avatar rules) used by client AND server. |
@@ -106,7 +106,7 @@ intentionally avoided.
 - **Identity source:** `src/server/auth/session.ts` derives identity
   from `auth.getUser()` (verified with the Auth server) — never from
   browser-supplied ids. Server components call `requireUser()`.
-- **Route matrix:** `/app/**` requires a session; `/reset-password`
+- **Route matrix:** `/app/**` requires a session (destinations: `/app/now` — the post-auth landing page, `/app/seasons`, `/app/story`, `/app/insights`, `/app/myself`, `/app/templates`); `/app` and `/app/settings` redirect to their Stage 04 homes; `/reset-password`
   requires the recovery session; `/login`, `/register`,
   `/forgot-password` bounce signed-in users; everything else is public.
   The proxy is the optimistic layer; the `(application)` layout and

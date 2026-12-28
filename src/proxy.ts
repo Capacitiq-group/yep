@@ -75,7 +75,7 @@ export async function proxy(request: NextRequest) {
 
   // ── Signed-in users don't need sign-in screens ─────────────────────
   if (user && SIGNED_OUT_ONLY_PATHS.has(pathname)) {
-    return NextResponse.redirect(new URL("/app", request.url));
+    return NextResponse.redirect(new URL("/app/now", request.url));
   }
 
   return getResponse();

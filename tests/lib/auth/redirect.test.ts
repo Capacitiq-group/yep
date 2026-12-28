@@ -51,12 +51,13 @@ describe("isSafeRedirectPath", () => {
 
 describe("parseSafeRedirect", () => {
   it("passes safe paths through unchanged", () => {
+    expect(parseSafeRedirect("/app/now")).toBe("/app/now");
     expect(parseSafeRedirect("/app/settings")).toBe("/app/settings");
   });
 
-  it("falls back to /app for everything unsafe", () => {
+  it("falls back to the application home for everything unsafe", () => {
     for (const bad of ["", "//evil.com", "/login", null, undefined, 123]) {
-      expect(parseSafeRedirect(bad)).toBe("/app");
+      expect(parseSafeRedirect(bad)).toBe("/app/now");
     }
   });
 

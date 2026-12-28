@@ -34,7 +34,11 @@ export interface DropdownMenuProps {
     icon?: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string; "aria-hidden": boolean | "true" | "false" }>;
   }>;
   align?: "start" | "end";
+  /** Which way the panel opens. Triggers near the viewport bottom (e.g. sidebar footer) need "up". */
+  openDirection?: "down" | "up";
   triggerVariant?: "secondary" | "tertiary" | "outline";
+  /** Extra classes for the trigger button (e.g. avatar-style triggers). */
+  triggerClassName?: string;
   className?: string;
 }
 
@@ -43,7 +47,9 @@ export function DropdownMenu({
   triggerAriaLabel,
   items,
   align = "start",
+  openDirection = "down",
   triggerVariant = "secondary",
+  triggerClassName,
   className,
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
@@ -151,7 +157,7 @@ export function DropdownMenu({
         aria-label={triggerAriaLabel}
         onClick={() => (open ? closeMenu(false) : openMenu(0))}
         onKeyDown={onTriggerKeyDown}
-        className={triggerStyles}
+        className={cn(triggerStyles, triggerClassName)}
       >
         {label}
       </button>
@@ -162,7 +168,10 @@ export function DropdownMenu({
           role="menu"
           aria-activedescendant={undefined}
           className={cn(
-            "absolute top-[calc(100%+0.375rem)] z-40 min-w-44 rounded-lg border border-border bg-surface-elevated p-1.5 shadow-dialog",
+            "absolute z-40 min-w-52 rounded-lg border border-border bg-surface-elevated p-1.5 shadow-dialog",
+            openDirection === "up"
+              ? "bottom-[calc(100%+0.375rem)]"
+              : "top-[calc(100%+0.375rem)]",
             align === "end" ? "right-0" : "left-0"
           )}
         >

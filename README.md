@@ -10,13 +10,18 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 03 of 20 — Visual design system & component library.** The
-visual language is now a product asset: a central token system, a light/dark/system
-theme engine, a reusable accessible component library and documented product
-patterns — all on top of the Stage 02 account foundation (registration with
-verified email, sign-in, password recovery, protected routes, profiles,
-preferences and Row Level Security on every user table). Product screens
-(onboarding, template library, seasons, etc.) arrive in the stages that own them.
+**Status: Stage 04 of 20 — Application shell & navigation.** The signed-in
+area now has its permanent structural shell: a central navigation config,
+a desktop sidebar with active states and an account menu, a mobile bottom
+navigation bar with safe-area support, and the six destinations — Now
+Playing, My Seasons, My Story, My Insights, Myself and Explore Templates —
+each with an honest first-use empty state. Legacy URLs (`/app`,
+`/app/settings`) redirect to their new homes. All of it stands on the
+Stage 03 visual system and the Stage 02 account foundation (registration
+with verified email, sign-in, password recovery, protected routes,
+profiles, preferences and Row Level Security on every user table).
+Product screens (onboarding, template library, seasons, etc.) arrive in
+the stages that own them.
 
 ## Stack
 

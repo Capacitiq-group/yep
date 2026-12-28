@@ -60,6 +60,9 @@ export default function RootLayout({
     // before hydration, so React must not "fix" the server attributes.
     <html
       lang="en"
+      // Next 16 route-transition guidance: the global smooth-scroll
+      // rule is intentional, so opt route changes out of it.
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${nunito.variable} ${montserrat.variable}`}
     >

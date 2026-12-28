@@ -115,7 +115,7 @@ export async function registerAction(
     return errorStateFrom(error);
   }
 
-  redirect("/app");
+  redirect("/app/now");
 }
 
 /* ── Login ────────────────────────────────────────────────────────── */
