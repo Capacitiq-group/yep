@@ -163,6 +163,7 @@ async function runSuite(ctx) {
   for (const table of [
     "user_profiles",
     "user_preferences",
+    "user_onboarding",
     "user_subscriptions",
     "user_roles",
     "user_activity_log",
@@ -708,6 +709,176 @@ async function runSuite(ctx) {
     );
     if (others) pass("no cross-user attribution in activity log");
   }
+
+  // ── K. user_onboarding (Stage 05) ──────────────────────────────
+  section(
+    "K. user_onboarding — wizard state is self-owned and completion is server-only"
+  );
+
+  // Fresh companion account for cross-user denial checks (userB was
+  // cascade-deleted in section H).
+  const onboardingPeer = crypto.randomUUID();
+  await expectOk(
+    admin,
+    `insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+     values ($1, 'peer@example.com', now(), '{}'::jsonb)`,
+    [onboardingPeer],
+    "auth peer user created"
+  );
+
+  await expectDenied(
+    ctx.asAnon,
+    `select * from public.user_onboarding`,
+    [],
+    "anon cannot read onboarding rows"
+  );
+
+  await expectOk(
+    ctx.asA,
+    `insert into public.user_onboarding (user_id, current_step, life_categories)
+     values ($1, 3, array['money_finance']::text[])`,
+    [userA],
+    "A inserts an onboarding row for their own step"
+  );
+
+  await expectError(
+    admin,
+    `insert into public.user_onboarding (user_id, current_step) values ($1, 8)`,
+    [userA],
+    "23514",
+    "current_step beyond 7 rejected"
+  );
+  await expectError(
+    admin,
+    `update public.user_onboarding set occupation_status = 'astronaut' where user_id = $1`,
+    [userA],
+    "23514",
+    "unknown occupation value rejected"
+  );
+  await expectError(
+    admin,
+    `update public.user_onboarding set life_categories = array['crypto_wins']::text[] where user_id = $1`,
+    [userA],
+    "23514",
+    "unknown life category rejected"
+  );
+  await expectError(
+    admin,
+    `update public.user_onboarding set joining_notes = repeat('x', 501) where user_id = $1`,
+    [userA],
+    "23514",
+    "over-long joining note rejected"
+  );
+
+  await expectError(
+    ctx.asA,
+    `insert into public.user_onboarding (user_id) values ($1)`,
+    [onboardingPeer],
+    "42501",
+    "A cannot insert an onboarding row for B (policy)"
+  );
+  await expectRows(
+    ctx.asA,
+    `select 1 from public.user_onboarding where user_id = $1`,
+    [onboardingPeer],
+    0,
+    "A cannot read B's onboarding row"
+  );
+  await expectRows(
+    ctx.asA,
+    `update public.user_onboarding set current_step = 7 where user_id = $1`,
+    [onboardingPeer],
+    0,
+    "A cannot update B's onboarding row (RLS filters)"
+  );
+
+  // The peer, writing as itself, saves its own row.
+  await bindSubject(ctx.asB, onboardingPeer);
+  await expectOk(
+    ctx.asB,
+    `insert into public.user_onboarding (user_id, current_step) values ($1, 2)`,
+    [onboardingPeer],
+    "peer inserts its own onboarding row"
+  );
+
+  await expectDenied(
+    ctx.asA,
+    `update public.user_onboarding set completed_at = now() where user_id = $1`,
+    [userA],
+    "client cannot set completed_at (column grant)"
+  );
+
+  await expectDenied(
+    ctx.asAnon,
+    `select public.complete_user_onboarding()`,
+    [],
+    "anon cannot call the completion RPC"
+  );
+  await expectOk(
+    ctx.asA,
+    `select public.complete_user_onboarding()`,
+    [],
+    "A completes onboarding via the RPC"
+  );
+
+  const completedRow = await expectRows(
+    admin,
+    `select completed_at,
+            (select onboarding_completed from public.user_profiles where id = $1) as profile_flag
+       from public.user_onboarding where user_id = $1`,
+    [userA, userA],
+    1,
+    "completion recorded on the onboarding row"
+  );
+  if (completedRow) {
+    const row = completedRow.rows[0];
+    if (row.profile_flag === true) {
+      pass("user_profiles.onboarding_completed flipped to true");
+    } else {
+      fail(
+        "user_profiles.onboarding_completed flipped to true",
+        `profile_flag = ${JSON.stringify(row.profile_flag)}`
+      );
+    }
+
+    await expectOk(
+      ctx.asA,
+      `select public.complete_user_onboarding()`,
+      [],
+      "repeated completion submission succeeds"
+    );
+    const again = await expectRows(
+      admin,
+      `select completed_at from public.user_onboarding where user_id = $1`,
+      [userA],
+      1,
+      "completion readable after repeat"
+    );
+    if (again) {
+      if (again.rows[0].completed_at === row.completed_at) {
+        pass("completion timestamp is stable across repeats (idempotent)");
+      } else {
+        fail(
+          "completion timestamp is stable across repeats (idempotent)",
+          `first ${row.completed_at} then ${again.rows[0].completed_at}`
+        );
+      }
+    }
+  }
+
+  await expectOk(
+    admin,
+    `delete from auth.users where id = $1`,
+    [onboardingPeer],
+    "peer account deleted"
+  );
+  await expectRows(
+    admin,
+    `select 1 from public.user_onboarding where user_id = $1`,
+    [onboardingPeer],
+    0,
+    "onboarding row cascade-deleted with account"
+  );
 
   // ── Cleanup (matters in remote mode; local DB is dropped anyway) ───
   await attempt(admin, `delete from storage.objects where owner = any($1)`, [

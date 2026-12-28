@@ -15,6 +15,9 @@ import { createProxyClient } from "@/lib/supabase/proxy";
  *
  * Guard matrix:
  *   /app/**            requires a verified session → else /login?next=…
+ *   /onboarding/**     requires a verified session → else /login?next=…
+ *                      (completion itself is enforced server-side by
+ *                      the (application) and (onboarding) layouts)
  *   /reset-password    requires a recovery session → else /forgot-password
  *   /login /register
  *   /forgot-password   signed-in users go to their destination instead
@@ -23,6 +26,8 @@ import { createProxyClient } from "@/lib/supabase/proxy";
 
 const PROTECTED_PREFIX = "/app/";
 const PROTECTED_EXACT = "/app";
+const ONBOARDING_PREFIX = "/onboarding/";
+const ONBOARDING_EXACT = "/onboarding";
 const RESET_PASSWORD_PATH = "/reset-password";
 const SIGNED_OUT_ONLY_PATHS = new Set(["/login", "/register", "/forgot-password"]);
 
@@ -34,6 +39,11 @@ export async function proxy(request: NextRequest) {
   // pages render normally.
   if (!isSupabaseConfigured()) {
     if (pathname === PROTECTED_EXACT || pathname.startsWith(PROTECTED_PREFIX)) {
+      return NextResponse.redirect(
+        new URL(buildLoginRedirectUrl(pathname + search), request.url)
+      );
+    }
+    if (pathname === ONBOARDING_EXACT || pathname.startsWith(ONBOARDING_PREFIX)) {
       return NextResponse.redirect(
         new URL(buildLoginRedirectUrl(pathname + search), request.url)
       );
@@ -55,6 +65,20 @@ export async function proxy(request: NextRequest) {
 
   // ── Protected application area ────────────────────────────────────
   if (pathname === PROTECTED_EXACT || pathname.startsWith(PROTECTED_PREFIX)) {
+    if (!user) {
+      return NextResponse.redirect(
+        new URL(buildLoginRedirectUrl(pathname + search), request.url)
+      );
+    }
+    return getResponse();
+  }
+
+  // ── Onboarding is part of the signed-in area ──────────────────────
+  // The proxy only checks the session (optimistic layer); whether a
+  // signed-in user still needs onboarding is decided server-side by
+  // the (onboarding) and (application) layouts, which read the real
+  // completion flag.
+  if (pathname === ONBOARDING_EXACT || pathname.startsWith(ONBOARDING_PREFIX)) {
     if (!user) {
       return NextResponse.redirect(
         new URL(buildLoginRedirectUrl(pathname + search), request.url)

@@ -1,6 +1,6 @@
 # Yep — Architecture
 
-Status: **Stage 04 — Application shell & navigation**. This document
+Status: **Stage 05 — Onboarding experience**. This document
 describes what exists today and the conventions every later stage must
 follow.
 
@@ -32,11 +32,12 @@ else.
 
 | Path | Purpose |
 | --- | --- |
-| `src/app/` | Route groups: `(marketing)` public pages, `(auth)` account screens, `(application)` guarded app area. Route handlers under `src/app/auth/` for email-link confirmation. |
+| `src/app/` | Route groups: `(marketing)` public pages, `(auth)` account screens, `(onboarding)` the Stage 05 wizard, `(application)` guarded app area. Route handlers under `src/app/auth/` for email-link confirmation. |
 | `src/proxy.ts` | Next.js 16 proxy (formerly middleware): session cookie maintenance + optimistic route guards. |
 | `src/components/ui/` | Reusable presentational components (Button, Card, Badge, Container, Input, Select, PasswordInput, Checkbox, Field, Alert, SubmitButton). State-complete: hover, focus, pressed, disabled, loading. |
 | `src/components/layout/` | Layout chrome: public site header, app header (mobile/tablet) and the `layout/app/` shell parts — sidebar, sidebar nav, mobile bottom nav, account menu, page header, hash scroll. |
 | `src/config/` | Product identity strings and the central navigation model (`appNavItems` — the single source of truth for routes, labels, icons and page titles). |
+| `src/features/` | Feature-layer components: `auth/` forms, `settings/` profile & preferences editors, `onboarding/` the Stage 05 wizard (step metadata + step UIs), `design-system/` gallery. |
 | `src/lib/supabase/` | Browser, server (anon + cookies), proxy and admin (service-role) clients; shared config gate; generated database types. |
 | `src/lib/auth/` | Auth-specific pure logic: safe redirects, error copy, action-state shape. |
 | `src/lib/validation/` | Shared Zod schemas (auth forms, profile, preferences, avatar rules) used by client AND server. |
@@ -46,13 +47,12 @@ else.
 | `src/lib/env.ts` | Environment variable registry + safe accessors. |
 | `src/lib/errors.ts` | Shared error classes (`EnvVarMissingError`, `IntegrationError`). |
 | `src/lib/utils/` | Small helpers (`cn`). |
-| `src/server/auth/` | Session access (`requireUser`), auth server actions, profile/preferences services, avatar service, activity logging. |
-| `src/server/` | Server-side business logic (see `src/server/README.md`). |
+| `src/server/` | Server-side business logic (see `src/server/README.md`): `auth/` session, actions and profile services; `onboarding/` wizard state, step actions and the completion RPC caller. |
 | `src/types/` | Cross-cutting shared types (`Result`, helpers). |
-| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets). |
-| `supabase/tests/` | Executable migration/RLS verification harness (88 assertions). |
-| `tests/` | Vitest unit tests + shared stubs. |
-| `docs/` | Architecture, product rules, decision records, Supabase setup. |
+| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets, onboarding). |
+| `supabase/tests/` | Executable migration/RLS verification harness (sections A–K, one per security claim area). |
+| `tests/` | Vitest unit tests (lib, server, features, ui) + shared stubs. |
+| `docs/` | Architecture, onboarding, product rules, decision records, Supabase setup. |
 
 ## 3. Module map (product modules → architectural homes)
 
@@ -62,7 +62,7 @@ intentionally avoided.
 
 | # | Module | Home |
 | --- | --- | --- |
-| 1 | Onboarding | `src/features/onboarding` + `src/app/(onboarding)` |
+| 1 | Onboarding — **shipped in Stage 05** | `src/features/onboarding` + `src/app/(onboarding)` + `src/server/onboarding` |
 | 2 | Template Library | `src/features/templates` + `src/app/templates` |
 | 3 | Goal Understanding & Plan Building | `src/features/planning` + `src/lib/ai` (DeepSeek) |
 | 4 | Seasons & Milestones | `src/features/seasons` + `supabase/migrations` |
@@ -106,11 +106,14 @@ intentionally avoided.
 - **Identity source:** `src/server/auth/session.ts` derives identity
   from `auth.getUser()` (verified with the Auth server) — never from
   browser-supplied ids. Server components call `requireUser()`.
-- **Route matrix:** `/app/**` requires a session (destinations: `/app/now` — the post-auth landing page, `/app/seasons`, `/app/story`, `/app/insights`, `/app/myself`, `/app/templates`); `/app` and `/app/settings` redirect to their Stage 04 homes; `/reset-password`
+- **Route matrix:** `/app/**` requires a session (destinations: `/app/now` — the post-auth landing page, `/app/seasons`, `/app/story`, `/app/insights`, `/app/myself`, `/app/templates`); `/app` and `/app/settings` redirect to their Stage 04 homes; `/onboarding/**` requires a session, and completion is gated server-side: unfinished users are routed to their saved step by the `(application)` layout, completed users are sent straight to `/app/now` by the `(onboarding)` layout; `/reset-password`
   requires the recovery session; `/login`, `/register`,
   `/forgot-password` bounce signed-in users; everything else is public.
-  The proxy is the optimistic layer; the `(application)` layout and
-  every protected page re-verify server-side.
+  The proxy is the optimistic layer; the `(application)` and
+  `(onboarding)` layouts and every protected page re-verify server-side.
+  Post-auth destinations (login without an explicit `next`,
+  registration, code exchange) are onboarding-aware. The full redirect
+  matrix lives in `docs/ONBOARDING.md`.
 - **Email flows:** signup confirmation and password recovery both land
   on `/auth/confirm?token_hash=…` (cross-browser-safe) or
   `/auth/callback?code=…` (same-browser). Expired/invalid links land
@@ -121,7 +124,7 @@ intentionally avoided.
 - **Activity log:** coarse, append-only, identity stamped by the
   database function from the JWT — never from client input.
 
-## 6. Data model (Stage 02)
+## 6. Data model (Stage 02 + Stage 05)
 
 `supabase/migrations/0001_user_foundation.sql` establishes:
 
@@ -133,8 +136,15 @@ intentionally avoided.
 | `user_roles` | `(user_id, role)`; every account starts as `user` | select own roles only — no client write path exists |
 | `user_activity_log` | append-only | select own rows; inserts via `log_user_activity()` (definer function, JWT identity) or service role |
 
-All five tables: RLS enabled, blanket grants revoked, policies scoped
-to `auth.uid()`. Every claim in this table is enforced by the
+`supabase/migrations/0003_onboarding.sql` adds the Stage 05 wizard
+state:
+
+| Table | Ownership | Client access |
+| --- | --- | --- |
+| `user_onboarding` | one row per user (FK cascade) | select/insert/update **own row**; column grants exclude `completed_at` — completion flows through `complete_user_onboarding()` (definer, JWT identity), which is also the only writer of `user_profiles.onboarding_completed` |
+
+All user tables: RLS enabled, blanket grants revoked, policies scoped
+to `auth.uid()`. Every claim in these tables is enforced by the
 executable harness in `supabase/tests/run-local-tests.mjs`.
 
 ## 7. Error handling strategy

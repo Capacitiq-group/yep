@@ -3,8 +3,8 @@
  *
  * NOTE: these types mirror supabase/migrations/*.sql by hand so the
  * application gets end-to-end typing before a Supabase project exists.
- * They are a faithful mirror of migrations 0001/0002 (tables, columns,
- * enums and relationships) — but GENERATED types are the source of
+ * They are a faithful mirror of migrations 0001/0002/0003 (tables,
+ * columns, enums and relationships) — but GENERATED types are the source of
  * truth. As soon as the Supabase project is provisioned, regenerate
  * this file (see docs/SUPABASE-SETUP.md):
  *
@@ -210,6 +210,62 @@ export type Database = {
           },
         ];
       };
+      user_onboarding: {
+        Row: {
+          user_id: string;
+          current_step: number;
+          occupation_status: string | null;
+          life_categories: string[];
+          joining_reasons: string[];
+          joining_notes: string | null;
+          planning_frequency: string | null;
+          planning_style: string | null;
+          reminder_preference: string | null;
+          starting_path: string | null;
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          current_step?: number;
+          occupation_status?: string | null;
+          life_categories?: string[];
+          joining_reasons?: string[];
+          joining_notes?: string | null;
+          planning_frequency?: string | null;
+          planning_style?: string | null;
+          reminder_preference?: string | null;
+          starting_path?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          current_step?: number;
+          occupation_status?: string | null;
+          life_categories?: string[];
+          joining_reasons?: string[];
+          joining_notes?: string | null;
+          planning_frequency?: string | null;
+          planning_style?: string | null;
+          reminder_preference?: string | null;
+          starting_path?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_onboarding_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_activity_log: {
         Row: {
           id: string;
@@ -245,6 +301,10 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      complete_user_onboarding: {
+        Args: Record<string, never>;
+        Returns: undefined;
+      };
       log_user_activity: {
         Args: { p_event_type: string; p_metadata?: Json };
         Returns: undefined;

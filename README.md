@@ -10,18 +10,20 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 04 of 20 — Application shell & navigation.** The signed-in
-area now has its permanent structural shell: a central navigation config,
-a desktop sidebar with active states and an account menu, a mobile bottom
-navigation bar with safe-area support, and the six destinations — Now
-Playing, My Seasons, My Story, My Insights, Myself and Explore Templates —
-each with an honest first-use empty state. Legacy URLs (`/app`,
-`/app/settings`) redirect to their new homes. All of it stands on the
-Stage 03 visual system and the Stage 02 account foundation (registration
-with verified email, sign-in, password recovery, protected routes,
-profiles, preferences and Row Level Security on every user table).
-Product screens (onboarding, template library, seasons, etc.) arrive in
-the stages that own them.
+**Status: Stage 05 of 20 — Onboarding experience.** New accounts now
+land in a polished, seven-step onboarding wizard (`/onboarding`) with
+save-and-resume persistence, a deterministic progress indicator,
+personalisation questions that are all optional, an honest
+"your starting point" choice and a completion screen — no forced goals,
+no fake progress, no pressure. Completion is a server-side fact
+(SECURITY DEFINER RPC flipping the fenced `onboarding_completed` flag),
+the app gate routes unfinished users to their saved step, and completed
+users never see the wizard again. All of it stands on the Stage 04
+application shell, the Stage 03 visual system and the Stage 02 account
+foundation (registration with verified email, sign-in, password
+recovery, protected routes, profiles, preferences and Row Level
+Security on every user table). Product screens (template library,
+seasons, etc.) arrive in the stages that own them.
 
 ## Stack
 
@@ -65,7 +67,7 @@ redirect URLs):** see [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md).
 | `npm run lint` | ESLint (next/core-web-vitals + TypeScript) |
 | `npm run typecheck` | `tsc --noEmit` strict check |
 | `npm test` | Vitest unit tests |
-| `npm run db:test` | Apply migrations to a real PostgreSQL and assert schema, RLS and privilege behaviours (88 checks) |
+| `npm run db:test` | Apply migrations to a real PostgreSQL and assert schema, RLS and privilege behaviours (executable harness; requires any PostgreSQL 15+) |
 | `node scripts/contrast-check.mjs` | Verify every token contrast pair in both themes (WCAG AA) |
 
 ## Accounts & data model (this release)
@@ -74,11 +76,19 @@ redirect URLs):** see [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md).
   rate-limit handling), login (generic, enumeration-safe errors),
   logout, password recovery and reset (cross-browser-safe email links),
   persistent sessions via secure httpOnly cookies maintained in
-  `src/proxy.ts`.
-- **Tables** (`supabase/migrations/0001_user_foundation.sql`):
-  `user_profiles`, `user_preferences`, `user_subscriptions`,
-  `user_roles`, `user_activity_log` — UUID keys, foreign keys to
-  `auth.users` with deliberate cascades, indexes and check constraints.
+  `src/proxy.ts`. New users are directed into onboarding and returned
+  to their saved step; completed users go straight to Now Playing.
+- **Tables** (`supabase/migrations/0001_user_foundation.sql`,
+  `0002_private_storage_buckets.sql`, `0003_onboarding.sql`):
+  `user_profiles`, `user_preferences`, `user_onboarding`,
+  `user_subscriptions`, `user_roles`, `user_activity_log` — UUID keys,
+  foreign keys to `auth.users` with deliberate cascades, indexes and
+  check constraints.
+- **Onboarding:** `user_onboarding` stores the wizard's saved step and
+  answers (RLS: own row only, `completed_at` fenced from clients);
+  `complete_user_onboarding()` is the single trusted path to flip the
+  fenced `user_profiles.onboarding_completed` flag. See
+  [`docs/ONBOARDING.md`](docs/ONBOARDING.md).
 - **RLS everywhere:** every table is locked to `auth.uid()`; profile
   column grants fence `account_status`/`onboarding_completed`/audit
   fields; roles and subscriptions have **no client write path** at all;
@@ -109,16 +119,16 @@ decisions are recorded in [`docs/decisions/`](docs/decisions/).
 
 ```
 src/
-├── app/            # route groups: (marketing) · (auth) · (application) · auth/ handlers
+├── app/            # route groups: (marketing) · (auth) · (onboarding) · (application) · auth/ handlers
 ├── components/     # ui/ (25+ primitives) · theme/ (provider, toggles) · layout/ (headers, footer)
 ├── config/         # product identity strings, navigation model
-├── features/       # auth/ + settings/ + design-system/ feature components
+├── features/       # auth/ + onboarding/ + settings/ + design-system/ feature components
 ├── lib/            # boundaries: supabase/ · ai/ · email/ · payments/ · auth/ · validation/ · theme.ts
-├── server/         # server-side business logic (auth session, actions, services)
+├── server/         # server-side business logic (auth session, actions, onboarding, services)
 └── types/          # shared cross-cutting types
 supabase/           # migrations/ (versioned SQL) · tests/ (executable RLS harness)
-tests/              # Vitest unit tests (lib + ui)
-docs/               # design system, architecture, product rules, decisions, Supabase setup
+tests/              # Vitest unit tests (lib + server + features + ui)
+docs/               # architecture, onboarding, design system, product rules, decisions, Supabase setup
 ```
 
 ## Design system (this release)

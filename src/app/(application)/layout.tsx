@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { cacheLife, io } from "next/cache";
 
 import { AppHeader } from "@/components/layout/app-header";
@@ -6,7 +7,7 @@ import { AppSidebar } from "@/components/layout/app/app-sidebar";
 import { MobileNav } from "@/components/layout/app/mobile-nav";
 import { HashScroll } from "@/components/layout/app/hash-scroll";
 import { SyncAccountPreferences } from "@/components/theme/sync-account-preferences";
-import { ensureProfile, getPreferences } from "@/server/auth/profile-service";
+import { ensureProfile, getPreferences, getProfile } from "@/server/auth/profile-service";
 import { requireUser } from "@/server/auth/session";
 
 /**
@@ -38,9 +39,10 @@ export const instant = false;
  * bar; content reserves space for the bar and the safe area.
  *
  * The proxy performs an optimistic session check; this layout is the
- * authoritative guard. Runtime work (session read, profile self-heal)
- * happens inside a Suspense boundary — the static shell ships while
- * the session check streams — matching Cache Components rules.
+ * authoritative guard. Runtime work (session read, profile self-heal,
+ * onboarding gate) happens inside a Suspense boundary — the static
+ * shell ships while the session check streams — matching Cache
+ * Components rules.
  */
 export default function ApplicationLayout({
   children,
@@ -68,6 +70,17 @@ async function GuardedShell({
 
   const user = await requireUser("/app/now");
   await ensureProfile(user.id, user.displayNameFallback);
+
+  // ── Onboarding gate (Stage 05) ────────────────────────────────────
+  // Entering /app/** manually before finishing onboarding redirects to
+  // the saved step. Fails closed: an unreadable profile counts as "not
+  // onboarded", and the (onboarding) layout makes the same choice, so
+  // the pair can never form a redirect loop.
+  const profile = await getProfile(user.id);
+  if (!profile?.onboarding_completed) {
+    redirect("/onboarding");
+  }
+
   const preferences = await getPreferences(user.id);
   const currentYear = await getCopyrightYear();
 
@@ -101,7 +114,7 @@ async function GuardedShell({
         <footer className="border-t border-border">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-ink-secondary sm:px-6 lg:px-8">
             <p>&copy; {currentYear} Yep &mdash; your records stay private.</p>
-            <p>Stage 04 of 20</p>
+            <p>Stage 05 of 20</p>
           </div>
         </footer>
       </div>

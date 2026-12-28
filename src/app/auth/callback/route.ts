@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { parseSafeRedirect } from "@/lib/auth/redirect";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { getOnboardingResumePath } from "@/server/onboarding/service";
 
 /**
  * Code-exchange endpoint for same-browser auth flows
@@ -38,5 +39,13 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.redirect(new URL(parseSafeRedirect(next, "/app/now"), requestUrl));
+  // Default to the account's real destination: the saved onboarding
+  // step while onboarding is unfinished, the app home once complete.
+  const { data } = await supabase.auth.getUser();
+  const fallback = data.user
+    ? await getOnboardingResumePath(data.user.id)
+    : "/app/now";
+  return NextResponse.redirect(
+    new URL(parseSafeRedirect(next, fallback), requestUrl)
+  );
 }

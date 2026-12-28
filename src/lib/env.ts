@@ -27,13 +27,40 @@ export const envVars = {
 export type EnvVarName = (typeof envVars)[keyof typeof envVars];
 
 /**
+ * Static readers for the NEXT_PUBLIC_* variables.
+ *
+ * Bundlers can only inline a literal `process.env.NEXT_PUBLIC_X`
+ * expression into browser bundles — a dynamic `process.env[name]`
+ * lookup compiles to `undefined` in the browser, which silently broke
+ * the browser Supabase client in production builds (it worked in dev,
+ * where all variables are exposed at runtime). Every public variable
+ * gets one static expression here; on the server these still read the
+ * real runtime values, and in tests vi.stubEnv keeps working because
+ * the lookup happens at call time, not import time.
+ */
+function readPublicEnv(name: string): string | undefined {
+  switch (name) {
+    case "NEXT_PUBLIC_SUPABASE_URL":
+      return process.env.NEXT_PUBLIC_SUPABASE_URL;
+    case "NEXT_PUBLIC_SUPABASE_ANON_KEY":
+      return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    case "NEXT_PUBLIC_SITE_URL":
+      return process.env.NEXT_PUBLIC_SITE_URL;
+    default:
+      return undefined;
+  }
+}
+
+/**
  * Read an environment variable. Returns undefined when unset or blank,
  * so empty strings in `.env` files behave the same as absence.
  * The `string & {}` branch keeps autocomplete for known names while
  * allowing ad-hoc names in tests.
  */
 export function getEnv(name: EnvVarName | (string & {})): string | undefined {
-  const value = process.env[name];
+  const value = name.startsWith("NEXT_PUBLIC_")
+    ? readPublicEnv(name)
+    : process.env[name];
   if (value === undefined) return undefined;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;

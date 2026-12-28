@@ -18,6 +18,7 @@ import { fieldErrorsFrom } from "@/lib/validation/auth";
 import { logUserActivity } from "@/server/auth/activity";
 import { removeAvatarObject, setAvatar } from "@/server/auth/avatar-service";
 import { getProfile } from "@/server/auth/profile-service";
+import { getOnboardingResumePath } from "@/server/onboarding/service";
 import { getSessionUser } from "@/server/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -72,6 +73,7 @@ export async function registerAction(
 
   const { displayName, email, password } = parsed.data;
   const siteUrl = await getSiteUrl();
+  let registeredUserId: string | null = null;
 
   try {
     const supabase = await createClient();
@@ -108,6 +110,7 @@ export async function registerAction(
     }
 
     if (data.user) {
+      registeredUserId = data.user.id;
       await logUserActivity(data.user.id, "login", { source: "signup" });
     }
   } catch (error) {
@@ -115,7 +118,13 @@ export async function registerAction(
     return errorStateFrom(error);
   }
 
-  redirect("/app/now");
+  // New users land on onboarding (Stage 05) — the resume path goes to
+  // the app home once onboarding is complete, so this stays correct
+  // for re-registrations on an existing, already-onboarded account.
+  const destination = registeredUserId
+    ? await getOnboardingResumePath(registeredUserId)
+    : "/app/now";
+  redirect(destination);
 }
 
 /* ── Login ────────────────────────────────────────────────────────── */
@@ -138,7 +147,8 @@ export async function loginAction(
   }
 
   const { email, password } = parsed.data;
-  const next = parseSafeRedirect(asString(formData, "next"));
+  const nextRaw = asString(formData, "next");
+  let postAuthDestination = "/app/now";
 
   try {
     const supabase = await createClient();
@@ -154,13 +164,21 @@ export async function loginAction(
 
     if (data.user) {
       await logUserActivity(data.user.id, "login");
+
+      // No explicit destination: land where the account actually is —
+      // the saved onboarding step or the app home. An explicit safe
+      // `next` is honoured as-is; the (application) layout still
+      // enforces onboarding there, so nothing can be bypassed.
+      if (!nextRaw) {
+        postAuthDestination = await getOnboardingResumePath(data.user.id);
+      }
     }
   } catch (error) {
     console.error("[login] unexpected failure:", error);
     return errorStateFrom(error);
   }
 
-  redirect(next);
+  redirect(nextRaw ? parseSafeRedirect(nextRaw) : postAuthDestination);
 }
 
 /* ── Password recovery request ────────────────────────────────────── */
