@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { cn } from "@/lib/utils/cn";
+import { ChevronDown } from "lucide-react";
 
 /**
  * Form primitives for Yep — consistent with the Stage 01 design-token
@@ -19,12 +20,16 @@ import { cn } from "@/lib/utils/cn";
  */
 
 const controlBaseStyles =
-  "w-full rounded-lg border bg-surface px-3.5 font-sans text-[0.9375rem] text-ink " +
-  "placeholder:text-ink-tertiary/60 " +
-  "transition-[border-color,box-shadow] duration-200 ease-out-soft " +
+  "w-full rounded-input border bg-surface px-3.5 font-sans text-[0.9375rem] text-ink " +
+  "placeholder:text-ink-muted " +
+  "transition-[border-color,box-shadow] duration-(--duration-standard) ease-out-soft " +
   "hover:border-border-strong " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:border-transparent " +
   "disabled:cursor-not-allowed disabled:opacity-45 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger";
+
+/** Shared control styles for every Yep form control (exported so new
+ *  controls stay pixel-identical to these primitives). */
+export const controlStyles = controlBaseStyles;
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean;
@@ -65,20 +70,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           {children}
         </select>
         {/* Chevron — flat, high contrast, pointer-events none */}
-        <svg
+        <ChevronDown
           className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-secondary"
-          viewBox="0 0 20 20"
-          fill="none"
+          strokeWidth={1.75}
           aria-hidden="true"
-        >
-          <path
-            d="M5.5 7.5 10 12l4.5-4.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        />
       </div>
     );
   }

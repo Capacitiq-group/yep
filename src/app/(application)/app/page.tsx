@@ -141,8 +141,8 @@ export default async function AppHomePage() {
           </div>
         </Card>
 
-        {/* Honest scope + quick actions */}
-        <Card className="bg-accent-soft">
+        {/* Featured: honest scope + quick actions */}
+        <Card tone="featured">
           <div className="p-6 sm:p-8">
             <h2 className="font-display text-h3 font-bold text-ink">
               Your first season is on its way

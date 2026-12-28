@@ -8,17 +8,19 @@ import { cn } from "@/lib/utils/cn";
  * no gradients, no icons-for-decoration.
  */
 
-export type AlertVariant = "error" | "success" | "info";
+export type AlertVariant = "error" | "success" | "warning" | "info";
 
 const variantStyles: Record<AlertVariant, string> = {
   error: "border-danger bg-danger-soft text-ink",
   success: "border-positive bg-positive-soft text-ink",
+  warning: "border-warning bg-warning-soft text-ink",
   info: "border-border-strong bg-surface-muted text-ink",
 };
 
 const titleStyles: Record<AlertVariant, string> = {
   error: "text-danger",
   success: "text-positive",
+  warning: "text-warning",
   info: "text-ink",
 };
 
@@ -37,7 +39,7 @@ export function Alert({
 }: AlertProps) {
   return (
     <div
-      role={variant === "error" ? "alert" : "status"}
+      role={variant === "error" || variant === "warning" ? "alert" : "status"}
       className={cn(
         "rounded-lg border px-4 py-3.5",
         variantStyles[variant],

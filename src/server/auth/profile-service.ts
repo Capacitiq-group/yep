@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { profileUpdateSchema, preferencesUpdateSchema } from "@/lib/validation/profile";
+import { profileUpdateSchema, preferencesUpdateSchema, themeValues } from "@/lib/validation/profile";
 import type { ProfileUpdateInput, PreferencesUpdateInput } from "@/lib/validation/profile";
 import { logUserActivity } from "@/server/auth/activity";
 import { z } from "zod";
@@ -177,6 +177,43 @@ export async function updateProfile(
 export type PreferencesUpdateResult =
   | { ok: true }
   | { ok: false; fieldErrors: Record<string, string>; message: string };
+
+/**
+ * Update only the theme column for the signed-in user. Used by the
+ * header theme toggle so the account preference stays current even
+ * when the full preferences form is never opened. Everything else in
+ * the row is left untouched.
+ */
+export async function updateThemePreference(
+  userId: string,
+  input: unknown
+): Promise<PreferencesUpdateResult> {
+  const parsed = z.enum(themeValues).safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: { theme: "Unknown theme value." },
+      message: "Unknown theme value.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("user_preferences")
+    .update({ theme: parsed.data })
+    .eq("user_id", userId);
+
+  if (error) {
+    console.error(`[preferences] theme update failed for ${userId}: ${error.code} ${error.message}`);
+    return {
+      ok: false,
+      fieldErrors: {},
+      message: "We couldn't save your theme right now. Please try again.",
+    };
+  }
+
+  return { ok: true };
+}
 
 /**
  * Validate and apply a preferences update for the signed-in user.

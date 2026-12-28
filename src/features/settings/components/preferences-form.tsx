@@ -1,23 +1,26 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { Alert } from "@/components/ui/alert";
-import { Checkbox } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/input";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ThemeSwitcher } from "@/components/theme/theme-toggle";
+import { useTheme } from "@/components/theme/theme-provider";
 import { idleState } from "@/lib/auth/action-state";
-import { themeValues, weeklyReviewDayOptions } from "@/lib/validation/profile";
+import { isThemePreference, type ThemePreference } from "@/lib/theme";
+import { weeklyReviewDayOptions } from "@/lib/validation/profile";
 import { savePreferencesAction } from "@/server/auth/settings-actions";
 
 /**
- * Preferences editor — Stage 02 scope: theme choice (stored now,
- * applied with the theme release), scheduling style, weekly review
- * day, reminder opt-in and reduced motion. Values persist to
- * user_preferences; the jsonb columns give later stages room to grow
- * without migrations.
+ * Preferences editor — theme choice (applied instantly by the Stage 03
+ * theme engine and stored to user_preferences on save), scheduling
+ * style, weekly review day, reminder opt-in and reduced motion.
+ *
+ * Feedback: the inline alert keeps the persistent record of the save;
+ * the theme itself repaints the moment the segmented control changes.
  */
 export function PreferencesForm({
   preferences,
@@ -31,11 +34,37 @@ export function PreferencesForm({
   };
 }) {
   const [state, formAction] = useActionState(savePreferencesAction, idleState);
+  const { setPreference, setReducedMotion } = useTheme();
+  const submittedRef = useRef<{ theme: string; reducedMotion: boolean } | null>(null);
+
+  // Mirror the saved values into the client theme engine so the
+  // account's choice survives reloads on this device (the application
+  // shell re-syncs from the server on the next visit as backstop).
+  useEffect(() => {
+    const submitted = submittedRef.current;
+    if (state.status === "success" && submitted) {
+      if (isThemePreference(submitted.theme)) {
+        setPreference(submitted.theme as ThemePreference);
+      }
+      setReducedMotion(submitted.reducedMotion);
+    }
+  }, [state.status, setPreference, setReducedMotion]);
 
   const fieldError = (name: string) => state.fieldErrors?.[name];
 
   return (
-    <form action={formAction} className="flex flex-col gap-5" noValidate>
+    <form
+      action={formAction}
+      onSubmit={(event) => {
+        const formData = new FormData(event.currentTarget);
+        submittedRef.current = {
+          theme: String(formData.get("theme") ?? "system"),
+          reducedMotion: formData.get("reducedMotion") === "on",
+        };
+      }}
+      className="flex flex-col gap-5"
+      noValidate
+    >
       {state.status === "success" ? (
         <Alert variant="success" title={state.title ?? "Saved"}>
           {state.message}
@@ -49,17 +78,14 @@ export function PreferencesForm({
 
       <Field
         label="Theme"
-        htmlFor="theme"
+        htmlFor="theme-option-light"
         error={fieldError("theme")}
-        hint="Light and dark themes apply when the theme switch ships. Your choice is saved now."
+        hint="Applies immediately on this device. Saving stores it to your account, and Yep follows your system setting when asked."
       >
-        <Select id="theme" name="theme" defaultValue={preferences.theme}>
-          {themeValues.map((value) => (
-            <option key={value} value={value}>
-              {value.charAt(0).toUpperCase() + value.slice(1)}
-            </option>
-          ))}
-        </Select>
+        <ThemeSwitcher
+          name="theme"
+          defaultValue={(isThemePreference(preferences.theme) ? preferences.theme : "system") as ThemePreference}
+        />
       </Field>
 
       <Field
@@ -101,7 +127,7 @@ export function PreferencesForm({
         </Select>
       </Field>
 
-      <Checkbox
+      <Switch
         id="remindersEnabled"
         name="remindersEnabled"
         defaultChecked={preferences.remindersEnabled}
@@ -109,12 +135,12 @@ export function PreferencesForm({
         hint="Gentle nudges about your upcoming scenes. Delivery channels arrive with notifications."
       />
 
-      <Checkbox
+      <Switch
         id="reducedMotion"
         name="reducedMotion"
         defaultChecked={preferences.reduced_motion}
         label="Reduce motion in the interface"
-        hint="Calms transitions and hover movement. Your system setting is always respected too."
+        hint="Calms transitions and hover movement immediately, and your system setting is always respected too."
       />
 
       <div>

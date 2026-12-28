@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { ensureProfile } from "@/server/auth/profile-service";
+import { SyncAccountPreferences } from "@/components/theme/sync-account-preferences";
+import { ensureProfile, getPreferences } from "@/server/auth/profile-service";
 import { requireUser } from "@/server/auth/session";
 
 /** Fixed at build time so any prerendered shell stays cacheable. */
@@ -34,9 +35,16 @@ async function GuardedShell({
 }) {
   const user = await requireUser("/app");
   await ensureProfile(user.id, user.displayNameFallback);
+  const preferences = await getPreferences(user.id);
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {/* Adopt the account's theme + reduced-motion choice (Stage 02
+          columns now applied by the Stage 03 theme engine). */}
+      <SyncAccountPreferences
+        theme={preferences?.theme ?? null}
+        reducedMotion={preferences?.reduced_motion ?? null}
+      />
       <AppHeader />
       <main id="main" className="flex-1">
         {children}
@@ -44,7 +52,7 @@ async function GuardedShell({
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-ink-secondary sm:px-6 lg:px-8">
           <p>&copy; {CURRENT_YEAR} Yep &mdash; your records stay private.</p>
-          <p>Stage 02 of 20</p>
+          <p>Stage 03 of 20</p>
         </div>
       </footer>
     </div>

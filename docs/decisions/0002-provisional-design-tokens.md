@@ -1,7 +1,15 @@
 # ADR-0002: Provisional design tokens pending the official palette
 
-- **Status:** Accepted (Stage 01)
+- **Status:** Accepted (Stage 01); structure confirmed and extended in Stage 03
 - **Date:** 2026-12-28
+
+> **Stage 03 update:** the token structure shipped here proved stable.
+> The theme switch (light/dark/system) is now live, the dark values are
+> verified by `scripts/contrast-check.mjs`, and new roles (warning,
+> info, divider, elevated surface, muted ink, accent/danger contrast)
+> were added without renaming anything. The palette remains the
+> provisional, accessibility-verified set; the product owner's exact
+> brand values can still replace values-only, per the original decision.
 
 ## Context
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { primaryNav } from "@/config/navigation";
 import { UserMenu } from "@/components/layout/user-menu";
 
@@ -34,8 +35,9 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-3">
           <Badge variant="accent" className="max-sm:hidden">
-            Stage 02 · Accounts
+            Stage 03 · Design system
           </Badge>
+          <ThemeToggle />
           {/* Session state streams in without blocking the static shell. */}
           <Suspense fallback={<HeaderAuthFallback />}>
             <UserMenu />

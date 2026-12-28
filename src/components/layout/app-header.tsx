@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Container } from "@/components/ui/container";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { requireUser } from "@/server/auth/session";
 import { getProfile } from "@/server/auth/profile-service";
@@ -42,6 +43,7 @@ export async function AppHeader() {
           >
             Settings
           </Link>
+          <ThemeToggle />
           <Link
             href="/app/settings"
             className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-muted"

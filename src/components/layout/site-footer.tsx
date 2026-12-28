@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cacheLife } from "next/cache";
 
 import { Container } from "@/components/ui/container";
@@ -17,8 +18,19 @@ export async function SiteFooter() {
         <p className="max-w-xl font-display text-lg font-semibold leading-snug text-ink">
           &ldquo;{siteConfig.principle}&rdquo;
         </p>
+        <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-secondary">
+          <Link href="/design-system" className="font-semibold hover:text-ink">
+            Design system
+          </Link>
+          <Link href="/terms" className="font-semibold hover:text-ink">
+            Terms
+          </Link>
+          <Link href="/privacy" className="font-semibold hover:text-ink">
+            Privacy
+          </Link>
+        </nav>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary">
-          <p>&copy; {new Date().getFullYear()} Yep. Accounts release &mdash; stage 02 of 20.</p>
+          <p>&copy; {new Date().getFullYear()} Yep. Design system release &mdash; stage 03 of 20.</p>
           <p>Next.js on Vercel &middot; Supabase backend</p>
         </div>
       </Container>

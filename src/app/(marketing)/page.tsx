@@ -66,20 +66,20 @@ const notItems = [
 
 const releaseItems = [
   {
+    title: "Design tokens & themes",
+    body: "A central token system for colour, type, spacing, shape, elevation and motion — with a carefully tuned dark theme and a light/dark/system switch.",
+  },
+  {
+    title: "Component library",
+    body: "Buttons, cards, form controls, badges, progress, dialogs, toasts and more — accessible primitives every future feature will reuse.",
+  },
+  {
     title: "Accounts & security",
     body: "Registration with verified email, sign-in, password recovery, protected routes and Row Level Security on every user table.",
   },
   {
     title: "Your profile",
     body: "Display name, time zone, country and language, preferences and a private avatar — the identity layer the whole product stands on.",
-  },
-  {
-    title: "Design system",
-    body: "Design tokens, Nunito and Montserrat typography, rounded bento cards and the full interaction-state standard.",
-  },
-  {
-    title: "Integration boundaries",
-    body: "Supabase, DeepSeek, Resend and Paystack prepared as server-side, credential-safe modules.",
   },
 ];
 
@@ -89,7 +89,7 @@ export default function HomePage() {
       {/* Hero */}
         <section className="py-16 sm:py-24">
           <Container className="mx-auto max-w-3xl text-center">
-            <Badge variant="accent">Stage 02 &middot; Accounts &amp; foundation</Badge>
+            <Badge variant="accent">Stage 03 &middot; Design system</Badge>
             <h1 className="mt-6 font-display text-display font-extrabold text-balance text-ink">
               ChatGPT answers when you ask.{" "}
               <span className="text-accent-strong">
@@ -118,8 +118,11 @@ export default function HomePage() {
                 </Link>
               </div>
               <p className="max-w-md text-sm text-ink-secondary">
-                Product screens arrive in upcoming stages — this release
-                establishes the verified accounts they will stand on.
+                Explore the full visual language on the{" "}
+                <Link href="/design-system" className="font-bold text-accent-strong hover:underline">
+                  design system reference
+                </Link>
+                . Product screens arrive in upcoming stages.
               </p>
             </div>
           </Container>
@@ -136,7 +139,8 @@ export default function HomePage() {
               <p className="mt-3 text-lg leading-relaxed text-ink-secondary">
                 A day is a scene. A week is an episode. About ninety days is a
                 season. Yep keeps the whole story &mdash; and records only what
-                really happened.
+                really happened. The design system below already speaks this
+                language.
               </p>
             </div>
 
@@ -145,11 +149,8 @@ export default function HomePage() {
                 <Card
                   key={card.title}
                   interactive
-                  className={
-                    card.tone === "principle"
-                      ? "bg-accent-soft"
-                      : card.span
-                  }
+                  tone={card.tone === "principle" ? "featured" : "default"}
+                  className={card.span}
                 >
                   <div className="flex h-full flex-col p-6">
                     <Badge

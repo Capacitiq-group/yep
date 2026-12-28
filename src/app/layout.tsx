@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Nunito } from "next/font/google";
 
+import { AppProviders } from "@/components/theme/providers";
+import { themeBootstrapScript } from "@/lib/theme";
+
 import "./globals.css";
 
 /* Nunito: body copy — rounded, warm, highly readable.
@@ -34,13 +37,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf7f2",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf7f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#17120e" },
+  ],
 };
 
 /**
- * Root layout carries fonts and metadata only. Page chrome lives in
- * route groups: (marketing) for public pages, (auth) for the account
- * screens, (application) for the signed-in area.
+ * Root layout carries fonts, metadata and the client providers. The
+ * inline theme bootstrap runs before first paint (no flash of the
+ * wrong theme); page chrome lives in route groups: (marketing) for
+ * public pages, (auth) for the account screens, (application) for the
+ * signed-in area.
  */
 export default function RootLayout({
   children,
@@ -48,9 +56,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${nunito.variable} ${montserrat.variable}`}>
+    // suppressHydrationWarning: the bootstrap script sets data-theme
+    // before hydration, so React must not "fix" the server attributes.
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${nunito.variable} ${montserrat.variable}`}
+    >
       <body className="flex min-h-dvh flex-col bg-canvas font-sans text-ink antialiased">
-        {children}
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

@@ -3,96 +3,127 @@
 /* ------------------------------------------------------------------ */
 /* Yep design tokens — single source of truth for the visual system.  */
 /*                                                                    */
-/* NOTE (Stage 01): the colour values below are a PROVISIONAL,        */
-/* accessibility-verified palette (all pairs pass WCAG AA, see        */
+/* NOTE: the colour values below are the PROVISIONAL,                 */
+/* accessibility-verified palette established in Stage 01 (see        */
 /* docs/decisions/0002-provisional-design-tokens.md). When the        */
 /* product owner supplies the official brand palette, only the values */
 /* in :root and [data-theme="dark"] change — the token structure,     */
 /* utility names and components stay stable.                          */
 /*                                                                    */
 /* Strictly prohibited by the design direction: gradients,            */
-/* glassmorphism, decorative animation. Everything here is flat,      */
-/* warm and deliberate.                                               */
+/* glassmorphism, sparkle icons, decorative animation. Everything     */
+/* here is flat, warm and deliberate.                                 */
 /* ------------------------------------------------------------------ */
 
 :root {
-  /* Surfaces */
+  /* ── Surfaces ──────────────────────────────────────────────────── */
   --canvas: #faf7f2;            /* page background: warm paper        */
   --surface: #ffffff;           /* cards and raised surfaces          */
+  --surface-elevated: #ffffff;  /* dialogs, popovers (shadow-dialog)  */
   --surface-muted: #f4efe7;     /* alternating bands, subtle fills    */
   --border: #e7e0d4;
-  --border-strong: #d6cdbc;
+  --border-strong: #d2c3ae;
+  --divider: #ece5d8;           /* hairlines inside cards */
 
-  /* Ink (text) */
+  /* ── Ink (text) ────────────────────────────────────────────────── */
   --ink: #241d17;               /* primary text                       */
-  --ink-secondary: #5d544a;     /* secondary text, body copy          */
-  --ink-tertiary: #5d544a;      /* reserved alias; keep AA contrast   */
+  --ink-secondary: #5d544a;     /* body copy, supporting text         */
+  --ink-muted: #6e6356;         /* captions, timestamps (AA on paper) */
 
-  /* Accent — ember (warm, confident, personal) */
+  /* ── Accent — ember (warm, confident, personal) ────────────────── */
   --accent: #c2410c;            /* graphic accents, focus rings       */
   --accent-strong: #9a3412;     /* small text, primary button bg      */
   --accent-strong-hover: #7c2d12;
   --accent-soft: #faeadd;       /* chips, callout backgrounds         */
   --accent-border: #ecc9ae;
+  --accent-contrast: #ffffff;   /* label colour on accent fills       */
 
-  /* Positive — progress green */
-  --positive: #0e7a5f;
+  /* ── Status colours ────────────────────────────────────────────── */
+  --positive: #0e7a5f;          /* progress green                     */
   --positive-soft: #e3f1ec;
-
-  /* Danger */
+  --warning: #8a4d0b;           /* caution — never used decoratively  */
+  --warning-soft: #faeed8;
   --danger: #b3261e;
   --danger-hover: #8f1d16;
   --danger-soft: #f9e5e3;
+  --danger-contrast: #ffffff;   /* label colour on danger fills       */
+  --info: #1e5f70;              /* neutral facts, calm teal           */
+  --info-soft: #e2eff2;
 
-  /* Focus */
+  /* ── Focus ─────────────────────────────────────────────────────── */
   --ring: #c2410c;
 
-  /* Radii — rounded, friendly */
+  /* ── Shape — rounded, friendly ─────────────────────────────────── */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-card: 1.25rem;
+  --radius-input: 0.75rem;      /* alias of md — inputs               */
+  --radius-button: 0.75rem;     /* alias of md — buttons              */
+  --radius-pill: 999px;         /* badges, chips                      */
 
-  /* Shadows — soft, low, never corporate-heavy */
+  /* ── Elevation — soft, low, never corporate-heavy ──────────────── */
   --shadow-card: 0 1px 2px rgb(36 29 23 / 0.05), 0 10px 30px -18px rgb(36 29 23 / 0.18);
   --shadow-lift: 0 2px 4px rgb(36 29 23 / 0.06), 0 16px 40px -20px rgb(36 29 23 / 0.24);
+  --shadow-dialog: 0 4px 10px rgb(36 29 23 / 0.08), 0 32px 72px -20px rgb(36 29 23 / 0.32);
 
-  /* Motion — subtle interaction feedback only */
+  /* ── Motion — subtle interaction feedback only ─────────────────── */
+  --duration-fast: 150ms;
+  --duration-standard: 200ms;
+  --duration-slow: 320ms;
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ── Layout ────────────────────────────────────────────────────── */
+  --layout-content-max: 72rem;  /* main container (matches max-w-6xl) */
+  --layout-narrow-max: 42rem;   /* forms and focused reading          */
+  --layout-sidebar-width: 16rem;
+  --layout-nav-height: 4rem;    /* header height (h-16)               */
+  --space-card: 1.5rem;         /* default card padding               */
+  --space-card-lg: 2rem;        /* card padding on sm+                */
+  --grid-gap: 1rem;             /* bento grid gap                     */
+  --space-section: 4rem;        /* mobile section rhythm (6rem on sm) */
 
   color-scheme: light;
 }
 
-/* Dark theme values are defined now so the token structure is complete;
-   the theme switch ships with user settings (later stage). */
+/* Dark theme values are carefully selected (not inverted); the theme
+   switch ships with the Stage 03 design system. */
 [data-theme="dark"] {
   --canvas: #17120e;
   --surface: #211a14;
+  --surface-elevated: #2b231c;
   --surface-muted: #2a221b;
   --border: #38302a;
-  --border-strong: #4a3f36;
+  --border-strong: #54483c;
+  --divider: #2f2721;
 
   --ink: #f2ece3;
   --ink-secondary: #b9ac9c;
-  --ink-tertiary: #b9ac9c;
+  --ink-muted: #a2978a;
 
   --accent: #e8703c;
   --accent-strong: #f0925e;
   --accent-strong-hover: #f5a87c;
   --accent-soft: #3a2417;
   --accent-border: #59311b;
+  --accent-contrast: #241d17;   /* dark ink on light ember fills      */
 
   --positive: #3bbf97;
   --positive-soft: #14301f;
-
+  --warning: #eab364;
+  --warning-soft: #36290f;
   --danger: #f27066;
   --danger-hover: #f68880;
   --danger-soft: #391712;
+  --danger-contrast: #241d17;   /* dark ink on light danger fills     */
+  --info: #82c2d4;
+  --info-soft: #14313a;
 
   --ring: #e8703c;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -18px rgb(0 0 0 / 0.6);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 40px -20px rgb(0 0 0 / 0.7);
+  --shadow-dialog: 0 4px 10px rgb(0 0 0 / 0.5), 0 32px 72px -20px rgb(0 0 0 / 0.8);
 
   color-scheme: dark;
 }
@@ -104,25 +135,33 @@
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-surface-muted: var(--surface-muted);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-divider: var(--divider);
 
   --color-ink: var(--ink);
   --color-ink-secondary: var(--ink-secondary);
-  --color-ink-tertiary: var(--ink-tertiary);
+  --color-ink-muted: var(--ink-muted);
 
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-strong-hover: var(--accent-strong-hover);
   --color-accent-soft: var(--accent-soft);
   --color-accent-border: var(--accent-border);
+  --color-accent-contrast: var(--accent-contrast);
 
   --color-positive: var(--positive);
   --color-positive-soft: var(--positive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-contrast: var(--danger-contrast);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
 
   --color-ring: var(--ring);
 
@@ -130,13 +169,22 @@
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-card: var(--radius-card);
+  --radius-input: var(--radius-input);
+  --radius-button: var(--radius-button);
+  --radius-pill: var(--radius-pill);
 
   --shadow-card: var(--shadow-card);
   --shadow-lift: var(--shadow-lift);
+  --shadow-dialog: var(--shadow-dialog);
 
   --ease-out-soft: var(--ease-out-soft);
+  --duration-fast: var(--duration-fast);
+  --duration-standard: var(--duration-standard);
+  --duration-slow: var(--duration-slow);
 
-  /* Typography scale — fluid display sizes, stable reading sizes */
+  /* Typography scale — fluid display sizes, stable reading sizes.
+     Roles: display (hero) h1 (page) h2 (section) h3 (card) base/body
+     sm (supporting) caption. Montserrat is applied via font-display. */
   --text-display: clamp(2.5rem, 4.5vw + 1rem, 3.75rem);
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.02em;
@@ -148,6 +196,8 @@
   --text-h2--letter-spacing: -0.015em;
   --text-h3: 1.125rem;
   --text-h3--line-height: 1.35;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.5;
 }
 
 @layer base {
@@ -173,9 +223,51 @@
     background-color: var(--accent-soft);
     color: var(--ink);
   }
+
+  /* Native dialog — flat scrim, no glassmorphism. */
+  dialog::backdrop {
+    background: rgb(36 29 23 / 0.45);
+  }
+  [data-theme="dark"] dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
 }
 
-/* Respect reduced-motion preferences (accessibility standard) */
+/* Semantic type helpers used across components. Eyebrows are strong,
+   never washed-out pale labels; data values use Montserrat for the
+   "important metrics" role defined by the brand. */
+@layer components {
+  .eyebrow {
+    font-size: var(--text-caption);
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  .data-label {
+    font-size: var(--text-caption);
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  .data-value {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+}
+
+/* Respect reduced-motion preferences: the system setting via the
+   media query, and the user's in-app preference via data-motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -185,4 +277,14 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+[data-motion="reduced"],
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

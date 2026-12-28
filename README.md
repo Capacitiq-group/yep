@@ -10,12 +10,13 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 02 of 20 — Accounts & database foundation.** This release
-adds a real Supabase database and authentication system: registration
-with verified email, sign-in, password recovery, protected routes,
-profiles, preferences and Row Level Security on every user table.
-Product screens (onboarding, template library, seasons, etc.) arrive in
-the stages that own them.
+**Status: Stage 03 of 20 — Visual design system & component library.** The
+visual language is now a product asset: a central token system, a light/dark/system
+theme engine, a reusable accessible component library and documented product
+patterns — all on top of the Stage 02 account foundation (registration with
+verified email, sign-in, password recovery, protected routes, profiles,
+preferences and Row Level Security on every user table). Product screens
+(onboarding, template library, seasons, etc.) arrive in the stages that own them.
 
 ## Stack
 
@@ -60,6 +61,7 @@ redirect URLs):** see [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md).
 | `npm run typecheck` | `tsc --noEmit` strict check |
 | `npm test` | Vitest unit tests |
 | `npm run db:test` | Apply migrations to a real PostgreSQL and assert schema, RLS and privilege behaviours (88 checks) |
+| `node scripts/contrast-check.mjs` | Verify every token contrast pair in both themes (WCAG AA) |
 
 ## Accounts & data model (this release)
 
@@ -103,30 +105,43 @@ decisions are recorded in [`docs/decisions/`](docs/decisions/).
 ```
 src/
 ├── app/            # route groups: (marketing) · (auth) · (application) · auth/ handlers
-├── components/     # ui/ (Button, Card, Input, Field, Alert, …) · layout/ (headers, footer)
+├── components/     # ui/ (25+ primitives) · theme/ (provider, toggles) · layout/ (headers, footer)
 ├── config/         # product identity strings, navigation model
-├── features/       # auth/ + settings/ feature components (forms, uploads)
-├── lib/            # boundaries: supabase/ · ai/ · email/ · payments/ · auth/ · validation/
+├── features/       # auth/ + settings/ + design-system/ feature components
+├── lib/            # boundaries: supabase/ · ai/ · email/ · payments/ · auth/ · validation/ · theme.ts
 ├── server/         # server-side business logic (auth session, actions, services)
 └── types/          # shared cross-cutting types
 supabase/           # migrations/ (versioned SQL) · tests/ (executable RLS harness)
-tests/              # Vitest unit tests
-docs/               # architecture, product rules, decisions, Supabase setup
+tests/              # Vitest unit tests (lib + ui)
+docs/               # design system, architecture, product rules, decisions, Supabase setup
 ```
 
-## Design foundations
+## Design system (this release)
+
+The full rulebook is [`docs/design-system.md`](docs/design-system.md);
+the living reference is **`/design-system`** in the running app (every
+token, component and product pattern in both themes).
 
 - **Tokens first:** semantic CSS custom properties (`--ink`, `--surface`,
-  `--accent-strong`, …) exposed to Tailwind via `@theme inline`; light
-  and dark sets defined, toggle ships with settings.
-- **Provisional palette:** colour values are accessibility-verified
+  `--accent-strong`, `--duration-standard`, …) exposed to Tailwind via
+  `@theme inline`; components never hard-code values.
+- **Theming:** light, dark and system — applied before first paint
+  (no flash), persisted per device, synced to `user_preferences` for
+  signed-in users, with an in-app reduced-motion preference.
+- **Component library:** buttons (6 variants + icon-only), bento cards
+  (standard/featured/quiet + composition parts), the full form family
+  (text, password, textarea, select, checkbox, radio, switch, date,
+  search), badges, status indicators, progress bar/ring, alerts, toasts,
+  skeletons, empty/error states, tooltips, dropdown menus, native
+  dialogs + confirmations, tabs, pagination, avatars, dividers.
+- **Accessibility:** keyboard-complete interactions, visible focus,
+  announced errors, status never colour-alone, WCAG AA contrast enforced
+  automatically in both themes.
+- **Icons:** lucide-react only — one family, no sparkle icons.
+- **Provisional palette:** colour values remain accessibility-verified
   placeholders pending the official brand palette — see
-  [ADR-0002](docs/decisions/0002-provisional-design-tokens.md).
-- **Principles:** bento layouts, rounded cards, generous spacing, strong
-  typography, flat colours. Prohibited: gradients, glassmorphism,
-  sparkle icons, washed-out eyebrow labels, decorative animation.
-- **States:** every interactive component implements default, hover,
-  focus, pressed, disabled and loading; reduced motion is respected.
+  [ADR-0002](docs/decisions/0002-provisional-design-tokens.md) and
+  [ADR-0004](docs/decisions/0004-lucide-native-dialog-tailwind-merge.md).
 
 ## Deployment
 
