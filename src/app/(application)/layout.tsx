@@ -114,7 +114,6 @@ async function GuardedShell({
         <footer className="border-t border-border">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-ink-secondary sm:px-6 lg:px-8">
             <p>&copy; {currentYear} Yep &mdash; your records stay private.</p>
-            <p>Stage 05 of 20</p>
           </div>
         </footer>
       </div>

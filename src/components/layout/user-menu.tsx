@@ -31,7 +31,7 @@ export async function UserMenu() {
   return (
     <div className="flex items-center gap-3">
       <Link
-        href="/app"
+        href="/app/now"
         className="text-sm font-bold text-ink-secondary hover:text-ink"
       >
         Open Yep

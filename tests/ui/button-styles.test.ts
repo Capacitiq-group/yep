@@ -26,9 +26,12 @@ describe("buttonStyles", () => {
 
   it("styles the primary button with the tokenised accent fill", () => {
     const styles = buttonStyles("primary", "md");
-    expect(styles).toContain("bg-accent-strong");
+    // Stage 06 brand: primary actions are lemon-lime with deep-green
+    // labels (decision 0005) — contrast comes from the token pair.
+    expect(styles).toContain("bg-accent");
+    expect(styles).not.toContain("bg-accent-strong");
     expect(styles).toContain("text-accent-contrast");
-    expect(styles).toContain("hover:bg-accent-strong-hover");
+    expect(styles).toContain("hover:bg-accent-hover");
     // White labels are never hardcoded — the contrast token decides.
     expect(styles).not.toContain("text-white");
   });

@@ -20,12 +20,14 @@ come from your own Supabase project.
 
 ## 2. Apply the migrations
 
-Two migrations ship with this stage and must be applied in order:
+Four migrations ship with the product and must be applied in order:
 
 | Migration | Contents |
 | --- | --- |
 | `0001_user_foundation.sql` | `user_profiles`, `user_preferences`, `user_subscriptions`, `user_roles`, `user_activity_log`; enums, indexes, triggers, RLS policies, column grants, `log_user_activity()` |
 | `0002_private_storage_buckets.sql` | private `avatars` (≤ 2 MB, JPG/PNG/WebP) and `evidence` (≤ 10 MB, images + PDF) buckets with owner-scoped policies |
+| `0003_onboarding.sql` | Stage 05: `user_onboarding` (save-and-resume wizard state) + `complete_user_onboarding()` SECURITY DEFINER RPC |
+| `0004_template_library.sql` | Stage 06: `template_favourites` + `user_template_selections` (personalised template copies, the Stage 07 handoff), RLS, column grants |
 
 **Option A — Supabase CLI (recommended):**
 

@@ -3,55 +3,71 @@
 /* ------------------------------------------------------------------ */
 /* Yep design tokens — single source of truth for the visual system.  */
 /*                                                                    */
-/* NOTE: the colour values below are the PROVISIONAL,                 */
-/* accessibility-verified palette established in Stage 01 (see        */
-/* docs/decisions/0002-provisional-design-tokens.md). When the        */
-/* product owner supplies the official brand palette, only the values */
-/* in :root and [data-theme="dark"] change — the token structure,     */
-/* utility names and components stay stable.                          */
+/* COLOUR: the official Yep brand palette (decision 0005):            */
+/*   off-white   #EFEFEF — main light surfaces and backgrounds        */
+/*   lemon-lime  #E8FF40 — primary highlights and selected accents    */
+/*   deep green  #203627 — dark foundation, text, dark-mode surfaces  */
+/*   sky blue    #9DC4D5 — supporting colour and secondary surfaces   */
+/*                                                                    */
+/* Tints and shades of these four colours carry the whole system.     */
+/* Beige, rust, terracotta, brown and burnt orange are prohibited     */
+/* brand colours; pure black is prohibited as the dark foundation.    */
+/* Semantic status colours (success/warning/error/info) exist only    */
+/* for genuine system feedback — they are never brand colours.        */
 /*                                                                    */
 /* Strictly prohibited by the design direction: gradients,            */
 /* glassmorphism, sparkle icons, decorative animation. Everything     */
-/* here is flat, warm and deliberate.                                 */
+/* here is flat, deliberate and alive.                                */
+/*                                                                    */
+/* Contrast gate: `npm run check:contrast` verifies every             */
+/* foreground/background pair this system renders (WCAG AA for text,  */
+/* 3:1 for focus rings, borders and highlights). Run it whenever      */
+/* these values change.                                               */
 /* ------------------------------------------------------------------ */
 
 :root {
   /* ── Surfaces ──────────────────────────────────────────────────── */
-  --canvas: #faf7f2;            /* page background: warm paper        */
+  --canvas: #efefef;            /* page background: brand off-white   */
   --surface: #ffffff;           /* cards and raised surfaces          */
   --surface-elevated: #ffffff;  /* dialogs, popovers (shadow-dialog)  */
-  --surface-muted: #f4efe7;     /* alternating bands, subtle fills    */
-  --border: #e7e0d4;
-  --border-strong: #d2c3ae;
-  --divider: #ece5d8;           /* hairlines inside cards */
+  --surface-muted: #e3e7e3;     /* alternating bands, subtle fills    */
+  --border: #d5dbd6;
+  --border-strong: #7d8c7e;
+  --divider: #e0e4e0;           /* hairlines inside cards */
 
-  /* ── Ink (text) ────────────────────────────────────────────────── */
-  --ink: #241d17;               /* primary text                       */
-  --ink-secondary: #5d544a;     /* body copy, supporting text         */
-  --ink-muted: #6e6356;         /* captions, timestamps (AA on paper) */
+  /* ── Ink (text) — deep green carries the light theme ───────────── */
+  --ink: #203627;               /* primary text                       */
+  --ink-secondary: #44554a;     /* body copy, supporting text         */
+  --ink-muted: #5c6e62;         /* captions, timestamps (AA on canvas)*/
 
-  /* ── Accent — ember (warm, confident, personal) ────────────────── */
-  --accent: #c2410c;            /* graphic accents, focus rings       */
-  --accent-strong: #9a3412;     /* small text, primary button bg      */
-  --accent-strong-hover: #7c2d12;
-  --accent-soft: #faeadd;       /* chips, callout backgrounds         */
-  --accent-border: #ecc9ae;
-  --accent-contrast: #ffffff;   /* label colour on accent fills       */
+  /* ── Accent — lemon-lime (alive, optimistic, expressive) ───────── */
+  --accent: #e8ff40;            /* primary button bg, highlights      */
+  --accent-hover: #def236;      /* lime hover shade                   */
+  --accent-strong: #1e4630;     /* accent TEXT/links (readable green) */
+  --accent-strong-hover: #163826;
+  --accent-soft: #f3facb;       /* chips, active nav, callouts        */
+  --accent-border: #dcec8d;
+  --accent-contrast: #203627;   /* label colour on lime fills         */
 
-  /* ── Status colours ────────────────────────────────────────────── */
-  --positive: #0e7a5f;          /* progress green                     */
-  --positive-soft: #e3f1ec;
-  --warning: #8a4d0b;           /* caution — never used decoratively  */
-  --warning-soft: #faeed8;
+  /* ── Secondary accent — sky blue (supporting, calm) ────────────── */
+  --sky: #9dc4d5;               /* secondary surfaces, soft accents   */
+  --sky-soft: #e2eef3;          /* category chips, quiet info panels  */
+  --sky-border: #c2dbe5;
+
+  /* ── Status colours — genuine feedback only, never brand ───────── */
+  --positive: #146c43;          /* progress green                     */
+  --positive-soft: #def0e3;
+  --warning: #825a00;           /* caution — never used decoratively  */
+  --warning-soft: #f3ecd4;
   --danger: #b3261e;
   --danger-hover: #8f1d16;
   --danger-soft: #f9e5e3;
   --danger-contrast: #ffffff;   /* label colour on danger fills       */
-  --info: #1e5f70;              /* neutral facts, calm teal           */
-  --info-soft: #e2eff2;
+  --info: #2f6b84;              /* neutral facts, sky-blue family     */
+  --info-soft: #e0eff5;
 
   /* ── Focus ─────────────────────────────────────────────────────── */
-  --ring: #c2410c;
+  --ring: #203627;
 
   /* ── Shape — rounded, friendly ─────────────────────────────────── */
   --radius-sm: 0.5rem;
@@ -63,9 +79,9 @@
   --radius-pill: 999px;         /* badges, chips                      */
 
   /* ── Elevation — soft, low, never corporate-heavy ──────────────── */
-  --shadow-card: 0 1px 2px rgb(36 29 23 / 0.05), 0 10px 30px -18px rgb(36 29 23 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(36 29 23 / 0.06), 0 16px 40px -20px rgb(36 29 23 / 0.24);
-  --shadow-dialog: 0 4px 10px rgb(36 29 23 / 0.08), 0 32px 72px -20px rgb(36 29 23 / 0.32);
+  --shadow-card: 0 1px 2px rgb(32 54 39 / 0.05), 0 10px 30px -18px rgb(32 54 39 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(32 54 39 / 0.06), 0 16px 40px -20px rgb(32 54 39 / 0.24);
+  --shadow-dialog: 0 4px 10px rgb(32 54 39 / 0.08), 0 32px 72px -20px rgb(32 54 39 / 0.32);
 
   /* ── Motion — subtle interaction feedback only ─────────────────── */
   --duration-fast: 150ms;
@@ -86,40 +102,46 @@
   color-scheme: light;
 }
 
-/* Dark theme values are carefully selected (not inverted); the theme
-   switch ships with the Stage 03 design system. */
+/* Dark mode sits on the deep-green brand foundation — a shade family
+   of #203627, never pure black and never the old brown. Accents stay
+   restrained: lime for the important moments, sky blue for support. */
 [data-theme="dark"] {
-  --canvas: #17120e;
-  --surface: #211a14;
-  --surface-elevated: #2b231c;
-  --surface-muted: #2a221b;
-  --border: #38302a;
-  --border-strong: #54483c;
-  --divider: #2f2721;
+  --canvas: #182420;
+  --surface: #203627;
+  --surface-elevated: #27402f;
+  --surface-muted: #1b2c23;
+  --border: #344a3a;
+  --border-strong: #6b8a75;
+  --divider: #243629;
 
-  --ink: #f2ece3;
-  --ink-secondary: #b9ac9c;
-  --ink-muted: #a2978a;
+  --ink: #efefef;
+  --ink-secondary: #c1cdc3;
+  --ink-muted: #a4b4a8;
 
-  --accent: #e8703c;
-  --accent-strong: #f0925e;
-  --accent-strong-hover: #f5a87c;
-  --accent-soft: #3a2417;
-  --accent-border: #59311b;
-  --accent-contrast: #241d17;   /* dark ink on light ember fills      */
+  --accent: #e8ff40;
+  --accent-hover: #def236;
+  --accent-strong: #e8ff40;     /* accent text on dark = lime (11:1)  */
+  --accent-strong-hover: #def236;
+  --accent-soft: #2e3d20;
+  --accent-border: #47552b;
+  --accent-contrast: #203627;   /* dark green label on lime fills     */
 
-  --positive: #3bbf97;
-  --positive-soft: #14301f;
-  --warning: #eab364;
-  --warning-soft: #36290f;
+  --sky: #9dc4d5;
+  --sky-soft: #1d3038;
+  --sky-border: #3a5665;
+
+  --positive: #4fc48c;
+  --positive-soft: #17301f;
+  --warning: #e2c368;
+  --warning-soft: #322a12;
   --danger: #f27066;
   --danger-hover: #f68880;
   --danger-soft: #391712;
-  --danger-contrast: #241d17;   /* dark ink on light danger fills     */
-  --info: #82c2d4;
-  --info-soft: #14313a;
+  --danger-contrast: #203627;   /* deep green label on danger fills   */
+  --info: #9dc4d5;
+  --info-soft: #1d323b;
 
-  --ring: #e8703c;
+  --ring: #e8ff40;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -18px rgb(0 0 0 / 0.6);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 40px -20px rgb(0 0 0 / 0.7);
@@ -146,11 +168,16 @@
   --color-ink-muted: var(--ink-muted);
 
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-strong: var(--accent-strong);
   --color-accent-strong-hover: var(--accent-strong-hover);
   --color-accent-soft: var(--accent-soft);
   --color-accent-border: var(--accent-border);
   --color-accent-contrast: var(--accent-contrast);
+
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-sky-border: var(--sky-border);
 
   --color-positive: var(--positive);
   --color-positive-soft: var(--positive-soft);
@@ -220,13 +247,13 @@
   }
 
   ::selection {
-    background-color: var(--accent-soft);
-    color: var(--ink);
+    background-color: var(--accent);
+    color: var(--accent-contrast);
   }
 
   /* Native dialog — flat scrim, no glassmorphism. */
   dialog::backdrop {
-    background: rgb(36 29 23 / 0.45);
+    background: rgb(32 54 39 / 0.45);
   }
   [data-theme="dark"] dialog::backdrop {
     background: rgb(0 0 0 / 0.6);

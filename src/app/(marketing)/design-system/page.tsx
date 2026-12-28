@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { cn } from "@/lib/utils/cn";
 import { Alert } from "@/components/ui/alert";
@@ -51,9 +52,26 @@ import {
 /**
  * Design-system reference — the living documentation of Yep's visual
  * language. Every future screen must be composed from what is shown
- * here (see docs/design-system.md). Marked noindex: it is an internal
- * reference, not marketing content.
+ * here (see docs/design-system.md).
+ *
+ * This is DEVELOPER DOCUMENTATION, not part of the public product:
+ * ordinary users must never be presented with it (Stage 06 brand
+ * rules). The page is not linked from any public surface and renders
+ * a 404 unless it is explicitly enabled — locally via `next dev`, or
+ * anywhere via YEP_ENABLE_DESIGN_SYSTEM=true. The source stays in the
+ * repository so the documentation itself is never lost.
  */
+
+/**
+ * Server-side gate. Evaluated at build/prerender time for this static
+ * page, so production deployments 404 it unless the flag is set.
+ */
+function designSystemEnabled(): boolean {
+  return (
+    process.env.NODE_ENV === "development" ||
+    process.env.YEP_ENABLE_DESIGN_SYSTEM === "true"
+  );
+}
 
 export const metadata: Metadata = {
   title: "Design system",
@@ -199,20 +217,23 @@ function DemoPanel({
 }
 
 export default function DesignSystemPage() {
+  if (!designSystemEnabled()) notFound();
+
   return (
     <Container className="py-12 sm:py-16">
       <div className="mx-auto max-w-4xl">
         {/* Reference header */}
         <header>
-          <Badge variant="accent">Internal reference &middot; Stage 03</Badge>
+          <Badge variant="accent">Internal reference &middot; developer docs</Badge>
           <h1 className="mt-6 font-display text-h1 font-extrabold text-ink">
             The Yep design system.
           </h1>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-secondary">
-            One coherent visual language for every Yep screen: warm paper,
-            rounded bento cards, Nunito and Montserrat, deliberate contrast
-            and honest feedback. No gradients, no sparkle icons, no
-            decorative noise. Full rules live in{" "}
+            One coherent visual language for every Yep screen: off-white
+            surfaces, deep-green ink, lemon-lime accents, rounded bento
+            cards, Nunito and Montserrat, deliberate contrast and honest
+            feedback. No gradients, no sparkle icons, no decorative noise.
+            Full rules live in{" "}
             <code className="rounded-md border border-border bg-surface-muted px-1.5 py-0.5 text-sm font-bold text-ink">
               docs/design-system.md
             </code>{" "}

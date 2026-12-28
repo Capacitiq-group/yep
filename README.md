@@ -10,20 +10,25 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 05 of 20 — Onboarding experience.** New accounts now
-land in a polished, seven-step onboarding wizard (`/onboarding`) with
-save-and-resume persistence, a deterministic progress indicator,
-personalisation questions that are all optional, an honest
-"your starting point" choice and a completion screen — no forced goals,
-no fake progress, no pressure. Completion is a server-side fact
-(SECURITY DEFINER RPC flipping the fenced `onboarding_completed` flag),
-the app gate routes unfinished users to their saved step, and completed
-users never see the wizard again. All of it stands on the Stage 04
-application shell, the Stage 03 visual system and the Stage 02 account
-foundation (registration with verified email, sign-in, password
-recovery, protected routes, profiles, preferences and Row Level
-Security on every user table). Product screens (template library,
-seasons, etc.) arrive in the stages that own them.
+**Status: Stage 06 of 20 — Template Library, brand correction &
+public entry experience.** The public root is now a minimal, polished
+entry screen (no development content anywhere user-facing), signed-in
+visitors go straight to the product, and unfinished onboarding still
+routs through the saved step. The whole product wears the official
+brand palette — off-white `#EFEFEF`, lemon-lime `#E8FF40`, deep green
+`#203627`, sky blue `#9DC4D5` — gated by a WCAG contrast check
+(`npm run check:contrast`). The Template Library (`/app/templates`)
+ships for real: six categories, a curated catalogue with genuine
+starting content, URL-driven search and filters, full previews,
+per-user favourites (RLS-backed) and an honest personalisation handoff
+that Stage 07's plan builder will consume. New accounts still meet the
+seven-step onboarding wizard with save-and-resume persistence and a
+server-side completion fact. All of it stands on the Stage 04
+application shell and the Stage 02 account foundation (registration
+with verified email, sign-in, password recovery, protected routes,
+profiles, preferences and Row Level Security on every user table).
+Seasons, progress recording and AI assistance arrive in the stages
+that own them.
 
 ## Stack
 

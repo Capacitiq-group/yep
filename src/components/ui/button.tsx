@@ -32,7 +32,7 @@ const baseStyles =
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent-strong text-accent-contrast hover:bg-accent-strong-hover",
+    "bg-accent text-accent-contrast hover:bg-accent-hover",
   secondary:
     "border border-border-strong bg-surface text-ink hover:bg-surface-muted",
   tertiary:

@@ -79,7 +79,7 @@ export const appNavItems: AppNavItem[] = [
 /**
  * The Template Library entry — accessible from everywhere (sidebar,
  * account menu, empty states) rather than buried in settings. The
- * library itself ships in Stage 06; the route is live now.
+ * library itself shipped in Stage 06.
  */
 export const templatesNavItem = {
   label: "Explore Templates",

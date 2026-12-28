@@ -14,6 +14,11 @@ import { createProxyClient } from "@/lib/supabase/proxy";
  *     and Row Level Security remain the real permission boundary.
  *
  * Guard matrix:
+ *   /                  signed-in users go to /app/now (onboarding
+ *                      completion is enforced by the layouts — an
+ *                      unfinished account continues through /app/now
+ *                      into the saved onboarding step); signed-out
+ *                      visitors see the public entry screen
  *   /app/**            requires a verified session → else /login?next=…
  *   /onboarding/**     requires a verified session → else /login?next=…
  *                      (completion itself is enforced server-side by
@@ -95,6 +100,15 @@ export async function proxy(request: NextRequest) {
       );
     }
     return getResponse();
+  }
+
+  // ── The root is a door, not a destination ─────────────────────────
+  // Signed-in users belong in the product. The onboarding gate lives
+  // in the (application) layout: an account that has not finished
+  // onboarding continues from /app/now into its saved step, so this
+  // redirect can never loop (the entry page has no guard of its own).
+  if (user && pathname === "/") {
+    return NextResponse.redirect(new URL("/app/now", request.url));
   }
 
   // ── Signed-in users don't need sign-in screens ─────────────────────

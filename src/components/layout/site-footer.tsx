@@ -7,6 +7,11 @@ import { siteConfig } from "@/config/site";
 /**
  * Site footer. `use cache` + `cacheLife("max")` lets the copyright year
  * be read once and served statically under Cache Components.
+ *
+ * Public-facing product chrome only: legal links and the brand
+ * promise. Developer documentation (design-system reference, stage
+ * notes) stays in the repository and is never linked or described
+ * here.
  */
 export async function SiteFooter() {
   "use cache";
@@ -19,9 +24,6 @@ export async function SiteFooter() {
           &ldquo;{siteConfig.principle}&rdquo;
         </p>
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-secondary">
-          <Link href="/design-system" className="font-semibold hover:text-ink">
-            Design system
-          </Link>
           <Link href="/terms" className="font-semibold hover:text-ink">
             Terms
           </Link>
@@ -30,8 +32,7 @@ export async function SiteFooter() {
           </Link>
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary">
-          <p>&copy; {new Date().getFullYear()} Yep. Design system release &mdash; stage 03 of 20.</p>
-          <p>Next.js on Vercel &middot; Supabase backend</p>
+          <p>&copy; {new Date().getFullYear()} Yep. {siteConfig.promise}</p>
         </div>
       </Container>
     </footer>

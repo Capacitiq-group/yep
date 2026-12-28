@@ -266,6 +266,88 @@ export type Database = {
           },
         ];
       };
+      template_favourites: {
+        Row: {
+          user_id: string;
+          template_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          template_id: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          template_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "template_favourites_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      user_template_selections: {
+        Row: {
+          id: string;
+          user_id: string;
+          template_id: string;
+          template_name_snapshot: string;
+          plan_name: string;
+          desired_outcome: string | null;
+          planning_frequency: string | null;
+          target_date: string | null;
+          milestones: string[];
+          activities: string[];
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          template_id: string;
+          template_name_snapshot: string;
+          plan_name: string;
+          desired_outcome?: string | null;
+          planning_frequency?: string | null;
+          target_date?: string | null;
+          milestones?: string[];
+          activities?: string[];
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          template_id?: string;
+          template_name_snapshot?: string;
+          plan_name?: string;
+          desired_outcome?: string | null;
+          planning_frequency?: string | null;
+          target_date?: string | null;
+          milestones?: string[];
+          activities?: string[];
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_template_selections_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_activity_log: {
         Row: {
           id: string;

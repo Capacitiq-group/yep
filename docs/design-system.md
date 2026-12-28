@@ -1,21 +1,28 @@
 # Yep design system
 
 One coherent visual language for every Yep screen. This document is the
-rulebook; `/design-system` in the running app is the living reference
-showing every token and component in both themes.
+rulebook; the gated `/design-system` route in the running app is the
+living reference showing every token and component in both themes.
 
-- **Status:** Active (Stage 03)
-- **Reference page:** `/design-system` (noindex, internal)
+- **Status:** Active (Stage 06 brand refresh; originally Stage 03)
+- **Reference page:** `/design-system` — developer documentation, NOT
+  part of the public product. It renders a 404 unless enabled with
+  `YEP_ENABLE_DESIGN_SYSTEM=true` (or `next dev` locally), and no
+  public surface links to it. Ordinary users are never shown
+  development documentation.
 - **Token source of truth:** `src/app/globals.css`
-- **Contrast governance:** `node scripts/contrast-check.mjs`
+- **Brand decision:** [ADR-0005](decisions/0005-brand-palette.md)
+- **Contrast governance:** `npm run check:contrast`
+  (`scripts/check-contrast.mjs`)
 
 ---
 
 ## 1. Design principles
 
-1. **Warm, personal, deliberate.** Warm paper canvas, ember accent,
-   rounded bento cards. The product should feel thoughtfully designed
-   and approachable — never corporate, generic-AI, gamified or noisy.
+1. **Alive, human, grounded.** Off-white surfaces, deep-green ink,
+   lemon-lime accents, rounded bento cards. The product should feel
+   optimistic and welcoming — never corporate, generic-AI, gamified or
+   noisy.
 2. **Tokens only.** Components consume semantic tokens
    (`bg-surface`, `text-ink`, `rounded-card`); raw hex values appear in
    exactly one file (`globals.css`).
@@ -61,20 +68,34 @@ showing every token and component in both themes.
 | Information | `--info`, `--info-soft` | `text-info` |
 | Focus indicator | `--ring` | `ring-ring` |
 
-The current values are the **provisional, accessibility-verified
-palette** from ADR-0002. When the product owner supplies the official
-brand palette, only the values in `:root` and `[data-theme="dark"]`
-change — no utility, component or call-site is renamed.
+The values are the **official brand palette** (ADR-0005, Stage 06):
+
+| Colour | Hex | Role |
+| --- | --- | --- |
+| Off-white | `#EFEFEF` | Main light surfaces and backgrounds |
+| Lemon-lime | `#E8FF40` | Primary highlights and selected accents |
+| Deep green | `#203627` | Dark foundation, text and dark-mode surfaces |
+| Sky blue | `#9DC4D5` | Supporting colour, secondary surfaces (`--sky`, `--sky-soft`, `--sky-border`) |
+
+Beige, rust, terracotta, brown, burnt orange and unapproved golds are
+**prohibited brand colours** — the contrast gate keeps the old values
+on a banned list. Dark mode sits on a deep-green foundation (canvas
+`#182420`, surface `#203627`, elevated `#27402F`), never pure black.
+Primary buttons are lemon-lime with deep-green labels
+(`bg-accent text-accent-contrast`); accent *text* on light surfaces
+uses the readable deep-green `--accent-strong` because lime itself
+cannot carry text on off-white.
 
 ### Contrast governance
 
-`scripts/contrast-check.mjs` parses both scopes of `globals.css` and
-verifies 38 real foreground/background pairs (4.5:1 for text, 3:1 for
-graphics, advisory floors for borders). It exits non-zero on failure —
-run it after any palette change:
+`scripts/check-contrast.mjs` parses both scopes of `globals.css` and
+verifies every real foreground/background pair the system renders
+(4.5:1 for text, 3:1 for focus rings, borders and inputs, per WCAG
+1.4.11's "identified by a text label" boundary rule). It exits
+non-zero on failure — run it after any palette change:
 
 ```bash
-node scripts/contrast-check.mjs
+npm run check:contrast
 ```
 
 Dark-theme button fills are light, so their labels use the dark ink
@@ -268,6 +289,6 @@ Compositions built only from library primitives — demonstrated on
   the interaction-state standard, and get a section on
   `/design-system` plus an entry in this document.
 - Run the quality gate before committing: `npm run lint`,
-  `npm run typecheck`, `npm run test`, `node scripts/contrast-check.mjs`,
+  `npm run typecheck`, `npm run test`, `npm run check:contrast`,
   `npm run build`, and a real browser pass over `/design-system` in
   light and dark themes at mobile/desktop widths.

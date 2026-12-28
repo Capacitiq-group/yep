@@ -1,12 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { primaryNav } from "@/config/navigation";
 import { UserMenu } from "@/components/layout/user-menu";
 
+/**
+ * Public site header: wordmark, optional marketing nav, theme toggle
+ * and the session-aware account area. Internal development content
+ * (stage badges, design-system references) never appears here — the
+ * public product presents as the finished product.
+ */
 export function SiteHeader() {
   return (
     <header className="border-b border-border">
@@ -34,9 +39,6 @@ export function SiteHeader() {
         ) : null}
 
         <div className="flex items-center gap-3">
-          <Badge variant="accent" className="max-sm:hidden">
-            Stage 03 · Design system
-          </Badge>
           <ThemeToggle />
           {/* Session state streams in without blocking the static shell. */}
           <Suspense fallback={<HeaderAuthFallback />}>
