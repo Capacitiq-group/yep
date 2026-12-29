@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { PreviewVerificationForm } from "@/features/auth/components/preview-verification-form";
 import { ResendVerificationForm } from "@/features/auth/components/resend-verification-form";
+import { isPreviewAccessEnabled } from "@/lib/preview-access";
 import { getSessionUser } from "@/server/auth/session";
 
 export const metadata = {
@@ -107,6 +109,41 @@ async function VerifyEmailBody({
             </div>
           </Card>
         ) : null}
+      </div>
+    );
+  }
+
+  // ── Preview verification (Stage 07, Part A) ────────────────────────
+  // Only in the authorised preview environment: the account is a real,
+  // already-confirmed Supabase Auth user; this step is the clearly
+  // labelled simulation (any six digits). In production this branch
+  // never renders and the email-link flow below applies unchanged.
+  if (isPreviewAccessEnabled() && user) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div>
+          <Badge variant="info">Preview environment</Badge>
+          <h1 className="mt-4 font-display text-h2 font-extrabold text-ink">
+            One quick step, {user.displayNameFallback ?? "there"}
+          </h1>
+          <p className="mt-2 text-ink-secondary">
+            This preview deployment skips real email delivery. Your account
+            is already active — enter any six digits below to continue into
+            Yep. Production keeps genuine email verification.
+          </p>
+        </div>
+
+        <Card className="p-6 sm:p-8">
+          <PreviewVerificationForm />
+        </Card>
+
+        <p className="text-xs leading-relaxed text-ink-muted">
+          Already finished this step before? You can skip it —{" "}
+          <Link href="/login" className="font-bold text-accent-strong hover:underline">
+            sign in directly
+          </Link>
+          .
+        </p>
       </div>
     );
   }

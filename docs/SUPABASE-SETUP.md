@@ -20,14 +20,15 @@ come from your own Supabase project.
 
 ## 2. Apply the migrations
 
-Four migrations ship with the product and must be applied in order:
+Five migrations ship with the product and must be applied in order:
 
 | Migration | Contents |
 | --- | --- |
 | `0001_user_foundation.sql` | `user_profiles`, `user_preferences`, `user_subscriptions`, `user_roles`, `user_activity_log`; enums, indexes, triggers, RLS policies, column grants, `log_user_activity()` |
 | `0002_private_storage_buckets.sql` | private `avatars` (≤ 2 MB, JPG/PNG/WebP) and `evidence` (≤ 10 MB, images + PDF) buckets with owner-scoped policies |
 | `0003_onboarding.sql` | Stage 05: `user_onboarding` (save-and-resume wizard state) + `complete_user_onboarding()` SECURITY DEFINER RPC |
-| `0004_template_library.sql` | Stage 06: `template_favourites` + `user_template_selections` (personalised template copies, the Stage 07 handoff), RLS, column grants |
+| `0004_template_library.sql` | Stage 06: `template_favourites` + `user_template_selections` (personalised template copies), RLS, column grants |
+| `0005_season_planning_engine.sql` | Stage 07: `seasons`, `season_milestones`, `season_activities`, `activity_outcomes`, `activity_waiting_on`, `season_changes`, `daily_scenes`, `weekly_reviews`, `timeline_events`; enums, indexes, RLS, column grants, the `mark_template_selection_converted()` SECURITY DEFINER RPC and the duplicate-submission guard |
 
 **Option A — Supabase CLI (recommended):**
 

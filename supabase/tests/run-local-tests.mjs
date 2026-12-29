@@ -826,7 +826,7 @@ async function runSuite(ctx) {
     `select completed_at,
             (select onboarding_completed from public.user_profiles where id = $1) as profile_flag
        from public.user_onboarding where user_id = $1`,
-    [userA, userA],
+    [userA],
     1,
     "completion recorded on the onboarding row"
   );
@@ -855,12 +855,14 @@ async function runSuite(ctx) {
       "completion readable after repeat"
     );
     if (again) {
-      if (again.rows[0].completed_at === row.completed_at) {
+      const firstIso = new Date(row.completed_at).toISOString();
+      const secondIso = new Date(again.rows[0].completed_at).toISOString();
+      if (firstIso === secondIso) {
         pass("completion timestamp is stable across repeats (idempotent)");
       } else {
         fail(
           "completion timestamp is stable across repeats (idempotent)",
-          `first ${row.completed_at} then ${again.rows[0].completed_at}`
+          `first ${firstIso} then ${secondIso}`
         );
       }
     }
@@ -878,6 +880,451 @@ async function runSuite(ctx) {
     [onboardingPeer],
     0,
     "onboarding row cascade-deleted with account"
+  );
+
+  // ── L. Season engine (Stage 07) ────────────────────────────────
+  section(
+    "L. Season engine — seasons/milestones/activities are self-owned; lifecycle & history rules hold"
+  );
+
+  let seasonIdA = null;
+  let milestoneIdA = null;
+  let activityIdA = null;
+  let selectionIdA = null;
+
+  await expectDenied(
+    ctx.asAnon,
+    `select * from public.seasons`,
+    [],
+    "anon cannot read seasons"
+  );
+
+  const createdSeason = await expectOk(
+    ctx.asA,
+    `insert into public.seasons (user_id, title, description, outcome, category, start_date, status)
+     values ($1, 'Get my driving licence', 'Independence', 'Full licence in hand', 'life_events', current_date, 'active')
+     returning id`,
+    [userA],
+    "A creates their own Season"
+  );
+  if (createdSeason) {
+    seasonIdA = createdSeason.rows[0].id;
+    pass("Season id assigned by the database");
+  }
+
+  await expectError(
+    ctx.asA,
+    `insert into public.seasons (user_id, title, category, start_date, target_date)
+     values ($1, 'Backwards', 'life_events', current_date, current_date - 1)`,
+    [userA],
+    "23514",
+    "target date before start date rejected"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.seasons (user_id, title, category, start_date)
+     values ($1, 'Custom unnamed', 'custom', current_date)`,
+    [userA],
+    "23514",
+    "custom category without a name rejected"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.seasons (user_id, title, category, start_date, status)
+     values ($1, 'Bad status', 'custom', current_date, 'exploded')`,
+    [userA],
+    "22P02",
+    "unknown lifecycle status rejected"
+  );
+
+  await expectError(
+    ctx.asB,
+    `insert into public.seasons (user_id, title, category, start_date) values ($1, 'Hijack', 'custom', current_date)`,
+    [userA],
+    "42501",
+    "B cannot insert a Season owned by A (policy)"
+  );
+  await expectRows(
+    ctx.asB,
+    `select 1 from public.seasons where id = $1`,
+    [seasonIdA],
+    0,
+    "B cannot read A's Season"
+  );
+
+  const createdMilestone = await expectOk(
+    ctx.asA,
+    `insert into public.season_milestones (season_id, user_id, title, position)
+     values ($1, $2, 'Pass the theory test', 0) returning id`,
+    [seasonIdA, userA],
+    "A adds a milestone to their own Season"
+  );
+  if (createdMilestone) {
+    milestoneIdA = createdMilestone.rows[0].id;
+    pass("milestone id assigned by the database");
+  }
+  await expectError(
+    ctx.asA,
+    `insert into public.season_milestones (season_id, user_id, title) values ($1, $2, 'Foreign')`,
+    [crypto.randomUUID(), userA],
+    "23503",
+    "milestone for a foreign Season rejected (FK precedes policy)"
+  );
+
+  const createdActivity = await expectOk(
+    ctx.asA,
+    `insert into public.season_activities (season_id, milestone_id, user_id, title, due_date)
+     values ($1, $2, $3, 'Book a theory test slot', current_date + 5) returning id`,
+    [seasonIdA, milestoneIdA, userA],
+    "A adds an activity to their own Season"
+  );
+  if (createdActivity) {
+    activityIdA = createdActivity.rows[0].id;
+    pass("activity id assigned by the database");
+  }
+  await expectError(
+    ctx.asA,
+    `insert into public.season_activities (season_id, user_id, title, estimated_minutes)
+     values ($1, $2, 'Too long', 601)`,
+    [seasonIdA, userA],
+    "23514",
+    "estimated minutes above 600 rejected"
+  );
+
+  // Honest outcomes: append-only for clients.
+  await expectOk(
+    ctx.asA,
+    `insert into public.activity_outcomes (activity_id, user_id, outcome, note)
+     values ($1, $2, 'couldnt', 'No test slots this week')`,
+    [activityIdA, userA],
+    "A records an honest 'couldn't' outcome"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.activity_outcomes (activity_id, user_id, outcome, achieved)
+     values ($1, $2, 'partial', null)`,
+    [activityIdA, userA],
+    "23514",
+    "partial progress without any content rejected"
+  );
+  await expectDenied(
+    ctx.asA,
+    `update public.activity_outcomes set note = 'rewritten' where activity_id = $1`,
+    [activityIdA],
+    "outcomes are append-only: no client update grant"
+  );
+  await expectDenied(
+    ctx.asA,
+    `delete from public.activity_outcomes where activity_id = $1`,
+    [activityIdA],
+    "outcomes are append-only: no client delete grant"
+  );
+
+  // Waiting Room: one ACTIVE waiting record per activity.
+  await expectOk(
+    ctx.asA,
+    `insert into public.activity_waiting_on (activity_id, user_id, reason, involved, expected_follow_up)
+     values ($1, $2, 'Waiting for a test slot confirmation', 'City Driving School', current_date + 10)`,
+    [activityIdA, userA],
+    "A moves the activity to the Waiting Room"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.activity_waiting_on (activity_id, user_id, reason)
+     values ($1, $2, 'Duplicate waiting record')`,
+    [activityIdA, userA],
+    "23505",
+    "a second ACTIVE waiting record for the same activity rejected"
+  );
+
+  // Timeline of Proof: append-only, private.
+  await expectOk(
+    ctx.asA,
+    `insert into public.timeline_events (user_id, season_id, event_type, metadata)
+     values ($1, $2, 'season_created', jsonb_build_object('season_title', 'Get my driving licence'))`,
+    [userA, seasonIdA],
+    "A appends a timeline event for their own Season"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.timeline_events (user_id, event_type) values ($1, 'fabricated_event')`,
+    [userA],
+    "23514",
+    "unknown timeline event type rejected"
+  );
+  await expectDenied(
+    ctx.asA,
+    `update public.timeline_events set event_type = 'activity_completed' where user_id = $1`,
+    [userA],
+    "timeline is append-only: no client update grant"
+  );
+  await expectRows(
+    ctx.asB,
+    `select 1 from public.timeline_events where user_id = $1`,
+    [userA],
+    0,
+    "B cannot read A's timeline"
+  );
+
+  // Season changes: append-only history.
+  await expectOk(
+    ctx.asA,
+    `insert into public.season_changes (season_id, user_id, kind, summary)
+     values ($1, $2, 'plot_twist', 'Income changed — slowing down for now')`,
+    [seasonIdA, userA],
+    "A records a Plot Twist"
+  );
+  await expectDenied(
+    ctx.asA,
+    `update public.season_changes set summary = 'edited' where season_id = $1`,
+    [seasonIdA],
+    "season_changes are append-only: no client update grant"
+  );
+
+  // Scenes & Episodes: owner-scoped, one per day / per week.
+  await expectOk(
+    ctx.asA,
+    `insert into public.daily_scenes (user_id, focus, reflection)
+     values ($1, 'Keep moving on the licence', 'Tired but did it')`,
+    [userA],
+    "A saves their daily Scene"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.daily_scenes (user_id) values ($1)`,
+    [userA],
+    "23505",
+    "a second Scene for the same day rejected (unique)"
+  );
+  await expectOk(
+    ctx.asA,
+    `insert into public.weekly_reviews (user_id, week_start, learned, focus_next)
+     values ($1, date_trunc('week', current_date)::date, 'Slow is fine', 'Book the test')`,
+    [userA],
+    "A saves their Weekly Episode Review"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.weekly_reviews (user_id, week_start) values ($1, date_trunc('week', current_date)::date)`,
+    [userA],
+    "23505",
+    "a second review for the same week rejected (unique)"
+  );
+
+  // History preservation on milestone deletion.
+  await expectOk(
+    ctx.asA,
+    `delete from public.season_milestones where id = $1`,
+    [milestoneIdA],
+    "A deletes their milestone"
+  );
+  const survived = await expectRows(
+    admin,
+    `select title, status from public.season_activities where id = $1`,
+    [activityIdA],
+    1,
+    "the activity SURVIVES milestone deletion (history preserved)"
+  );
+  if (survived) {
+    if (survived.rows[0].title === "Book a theory test slot") {
+      pass("activity record intact after milestone deletion");
+    } else {
+      fail("activity record intact after milestone deletion", JSON.stringify(survived.rows[0]));
+    }
+  }
+  const outcomeSurvived = await expectRows(
+    admin,
+    `select 1 from public.activity_outcomes where activity_id = $1`,
+    [activityIdA],
+    1,
+    "recorded outcome survives milestone deletion"
+  );
+  if (outcomeSurvived) pass("outcome history intact after milestone deletion");
+
+  // Lifecycle transitions are service-side, but the DB never auto-mutates:
+  // a Season past its target date keeps its status.
+  await expectOk(
+    admin,
+    `update public.seasons
+        set start_date = current_date - 120, target_date = current_date - 30
+      where id = $1`,
+    [seasonIdA],
+    "Season dates moved into the past (simulating time having passed)"
+  );
+  const statusAfter = await expectRows(
+    admin,
+    `select status from public.seasons where id = $1`,
+    [seasonIdA],
+    1,
+    "status readable after target-date change"
+  );
+  if (statusAfter) {
+    if (statusAfter.rows[0].status === "active") {
+      pass("a Season past its target date is NOT auto-failed or auto-paused");
+    } else {
+      fail(
+        "a Season past its target date is NOT auto-failed or auto-paused",
+        `status = ${JSON.stringify(statusAfter.rows[0].status)}`
+      );
+    }
+  }
+
+  // ── M. Stage 06→07 handoff (Stage 07) ──────────────────────────
+  section(
+    "M. Template selection handoff — conversion is RPC-only, dedupe is unique"
+  );
+
+  await expectOk(
+    ctx.asA,
+    `insert into public.user_template_selections (user_id, template_id, template_name_snapshot, plan_name, milestones, activities)
+     values ($1, 'obtain-my-driving-licence', 'Obtain My Driving Licence', 'Licence by spring', array['book_lessons'], array['find_school'])
+     returning id`,
+    [userA],
+    "A saves a personalised template selection"
+  ).then((result) => {
+    if (result) selectionIdA = result.rows[0].id;
+  });
+
+  await expectDenied(
+    ctx.asA,
+    `update public.user_template_selections set status = 'converted' where id = $1`,
+    [selectionIdA],
+    "client cannot write the selection status (column grant)"
+  );
+
+  await expectDenied(
+    ctx.asAnon,
+    `select public.mark_template_selection_converted($1)`,
+    [selectionIdA],
+    "anon cannot call the conversion RPC"
+  );
+
+  // An authenticated session with NO JWT subject must be refused by the
+  // function itself (identity comes from auth.uid(), never parameters).
+  const unbound = await connectAsRole(ctx.connectionStringConfig ?? localBase, "authenticated");
+  await expectError(
+    unbound,
+    `select public.mark_template_selection_converted($1)`,
+    [selectionIdA],
+    "42501",
+    "the RPC refuses to run without a session identity (JWT required)"
+  );
+  await unbound.end();
+
+  // Anonymous session still bound: run as A explicitly.
+  await bindSubject(ctx.asB, userA);
+  await expectOk(
+    ctx.asB,
+    `select public.mark_template_selection_converted($1)`,
+    [selectionIdA],
+    "the RPC converts the caller's own selection"
+  );
+  const convertedRow = await expectRows(
+    admin,
+    `select status from public.user_template_selections where id = $1`,
+    [selectionIdA],
+    1,
+    "conversion readable"
+  );
+  if (convertedRow) {
+    if (convertedRow.rows[0].status === "converted") {
+      pass("selection status is now 'converted' (via RPC only)");
+    } else {
+      fail("selection status is now 'converted'", JSON.stringify(convertedRow.rows[0]));
+    }
+  }
+
+  // The RPC can never convert somebody else's selection. (The `stranger`
+  // constant has no auth user by design; ownership checks need a real one.)
+  const strangerAuth = crypto.randomUUID();
+  await expectOk(
+    admin,
+    `insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+     values ($1, 'stranger@example.com', now(), '{}'::jsonb)`,
+    [strangerAuth],
+    "stranger auth user created (for ownership checks)"
+  );
+  const foreignSelection = await expectOk(
+    admin,
+    `insert into public.user_template_selections (user_id, template_id, template_name_snapshot, plan_name)
+     values ($1, 'exam-preparation', 'Exam Preparation', 'B''s copy') returning id`,
+    [strangerAuth],
+    "a stranger's selection created (admin)"
+  );
+  await expectOk(
+    ctx.asB,
+    `select public.mark_template_selection_converted($1)`,
+    [foreignSelection ? foreignSelection.rows[0].id : crypto.randomUUID()],
+    "RPC call against a foreign selection executes (no-op)"
+  );
+  const foreignStatus = foreignSelection
+    ? await expectRows(
+        admin,
+        `select status from public.user_template_selections where id = $1`,
+        [foreignSelection.rows[0].id],
+        1,
+        "foreign selection readable"
+      )
+    : null;
+  if (foreignStatus) {
+    if (foreignStatus.rows[0].status === "selected") {
+      pass("the RPC never converts another user's selection (ownership enforced)");
+    } else {
+      fail(
+        "the RPC never converts another user's selection (ownership enforced)",
+        `status = ${JSON.stringify(foreignStatus.rows[0].status)}`
+      );
+    }
+  }
+
+  // Duplicate-submission guard: one Season per (user, submission key).
+  const subKey = crypto.randomUUID();
+  await expectOk(
+    ctx.asA,
+    `insert into public.seasons (user_id, title, category, start_date, submission_key)
+     values ($1, 'Dedupe check', 'money_finance', current_date, $2)`,
+    [userA, subKey],
+    "first submission with a fresh key succeeds"
+  );
+  await expectError(
+    ctx.asA,
+    `insert into public.seasons (user_id, title, category, start_date, submission_key)
+     values ($1, 'Dedupe retry', 'money_finance', current_date, $2)`,
+    [userA, subKey],
+    "23505",
+    "a retry with the SAME submission key is rejected (partial unique index)"
+  );
+  // The unique index is PER USER: run the second insert through the
+  // service role (RLS would correctly deny A writing for the stranger).
+  await expectOk(
+    admin,
+    `insert into public.seasons (user_id, title, category, start_date, submission_key)
+     values ($1, 'Other user same key', 'money_finance', current_date, $2)`,
+    [strangerAuth, subKey],
+    "the same key under a DIFFERENT user is fine (per-user dedupe)"
+  );
+
+  // Season deletion keeps the Timeline of Proof (season_id → NULL).
+  await expectOk(
+    ctx.asA,
+    `delete from public.seasons where id = $1`,
+    [seasonIdA],
+    "A deletes their Season (confirmed flow upstream)"
+  );
+  const orphanEvents = await expectRows(
+    admin,
+    `select 1 from public.timeline_events where user_id = $1 and event_type = 'season_created'`,
+    [userA],
+    1,
+    "the story SURVIVES Season deletion (season_id cleared)"
+  );
+  if (orphanEvents) pass("timeline event kept after Season deletion");
+
+  await expectOk(
+    admin,
+    `delete from auth.users where id = $1`,
+    [strangerAuth],
+    "stranger account deleted (cascade cleans its rows)"
   );
 
   // ── Cleanup (matters in remote mode; local DB is dropped anyway) ───
@@ -943,7 +1390,7 @@ async function main() {
     connectAsRole(connectionStringConfig, "service_role"),
   ]);
 
-  const ctx = { admin, asA, asB, asAnon, asService };
+  const ctx = { admin, asA, asB, asAnon, asService, connectionStringConfig };
 
   try {
     await runSuite(ctx);

@@ -18,6 +18,8 @@ export interface FormActionState {
   fieldErrors?: Record<string, string>;
   /** Flow-specific payload, e.g. verification instructions. */
   suggestVerification?: boolean;
+  /** Flow-specific payload: the id of a created record (Stage 07). */
+  selectionId?: string;
   /** Epoch ms when the state was produced — re-arms UI transitions. */
   at?: number;
 }

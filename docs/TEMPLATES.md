@@ -140,18 +140,23 @@ leads to personalisation; the favourite toggle sits in the header.
   `templateSelectionSchema`, verifies every submitted item id belongs
   to the referenced template (`validateSelectionBelongsToTemplate`),
   and inserts into `user_template_selections`.
-- On success the page shows an honest confirmation: the personalised
-  copy is saved and the plan builder arrives in the next update. No
-  plan, season or progress is fabricated (product rule 11).
+- On success the page shows an honest confirmation with the real next
+  step: **Start your Season now** — the Stage 07 engine turns the saved
+  selection into a private Season (`/app/seasons/new/template/<id>`)
+  without ever touching the shared catalogue (product rule 11). The
+  selection keeps its snapshot either way, and saved-but-not-yet-started
+  selections surface on My Seasons and the Season chooser.
 
-**Stage 07 contract:** each selection row is a snapshot
+**Stage 07 contract (now fulfilled):** each selection row is a snapshot
 (`template_id`, `template_name_snapshot`, `plan_name`,
 `desired_outcome`, `planning_frequency`, `target_date`, `milestones[]`,
-`activities[]`, `status='selected'`). The plan engine consumes
-`status='selected'` rows, builds the real plan, then flips status to
-`'converted'` server-side (or `'dismissed'`). Update and lifecycle
-grants are deliberately withheld until Stage 07 owns that decision —
-mirroring how onboarding completion is decided by its RPC.
+`activities[]`, `status='selected'`). The planning engine consumes
+`status='selected'` rows, builds a real Season from them, and flips the
+status to `'converted'` **only** through the
+`mark_template_selection_converted()` SECURITY DEFINER RPC (JWT
+identity, ownership enforced) — added by migration 0005. Raw client
+writes to the status remain impossible: the update grant is still
+withheld, mirroring how onboarding completion is decided by its RPC.
 
 ## 7. Favourites
 

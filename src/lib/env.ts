@@ -22,6 +22,10 @@ export const envVars = {
   paystackSecretKey: "PAYSTACK_SECRET_KEY",
   paystackCurrency: "PAYSTACK_CURRENCY",
   siteUrl: "NEXT_PUBLIC_SITE_URL",
+  // Stage 07 — private development/preview access (BOTH must be set;
+  // see src/lib/preview-access.ts and docs/AUTHENTICATION.md).
+  previewAccessEnabled: "YEP_PREVIEW_ACCESS_ENABLED",
+  previewAccessSecret: "YEP_PREVIEW_ACCESS_SECRET",
 } as const;
 
 export type EnvVarName = (typeof envVars)[keyof typeof envVars];

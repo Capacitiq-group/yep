@@ -129,8 +129,11 @@ export async function saveTemplateSelectionAction(
     return errorState("Not saved", result.error);
   }
 
+  // The id is included so the UI can offer the honest next step: turn
+  // this saved selection into a real Season (Stage 07).
   return successState(
     "Saved",
-    `"${result.data.planName}" is saved to your account.`
+    `"${result.data.planName}" is saved to your account. Start it as a Season whenever you're ready.`,
+    { selectionId: result.data.id }
   );
 }

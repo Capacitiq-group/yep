@@ -10,25 +10,41 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 06 of 20 — Template Library, brand correction &
-public entry experience.** The public root is now a minimal, polished
-entry screen (no development content anywhere user-facing), signed-in
-visitors go straight to the product, and unfinished onboarding still
-routs through the saved step. The whole product wears the official
-brand palette — off-white `#EFEFEF`, lemon-lime `#E8FF40`, deep green
-`#203627`, sky blue `#9DC4D5` — gated by a WCAG contrast check
-(`npm run check:contrast`). The Template Library (`/app/templates`)
-ships for real: six categories, a curated catalogue with genuine
-starting content, URL-driven search and filters, full previews,
-per-user favourites (RLS-backed) and an honest personalisation handoff
-that Stage 07's plan builder will consume. New accounts still meet the
-seven-step onboarding wizard with save-and-resume persistence and a
-server-side completion fact. All of it stands on the Stage 04
-application shell and the Stage 02 account foundation (registration
-with verified email, sign-in, password recovery, protected routes,
-profiles, preferences and Row Level Security on every user table).
-Seasons, progress recording and AI assistance arrive in the stages
-that own them.
+**Status: Stage 07 of 20 — Season & Planning Engine, real
+application access & preview authentication.** Yep is now a functional
+personal progress platform, not a shell:
+
+- **Seasons & the planning engine.** Create Seasons from a template or
+  from scratch (`/app/seasons/new`), manage milestones and activities,
+  record the four honest completion outcomes (Done, Couldn't, Done
+  differently, Partial progress), and adapt the plan when life changes:
+  **Plot Twist** (user-approved plan adjustments with full history),
+  **Detour** (smaller next steps), the **Waiting Room** (external
+  dependencies, never counted as overdue), the **Daily Scene** and the
+  **Weekly Episode Review** (`/app/episode`). The **Timeline of Proof**
+  (`/app/story`) keeps an append-only, private record of every real
+  moment. No streaks, no shame, no fabricated data — and a Season
+  passing its dates is never treated as a failure.
+- **Real access today.** In the authorised preview environment the
+  owner can register and sign in **without Resend or a custom domain**:
+  accounts are genuine Supabase Auth identities (server-side
+  admin-confirmed), the six-digit verification is clearly labelled as a
+  preview simulation, and an optional secret-gated bootstrap endpoint
+  covers first-time setup/recovery. Production keeps genuine email
+  verification — the preview mode is disabled by default and asserted
+  off by tests. See [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md).
+- **Foundation still intact.** The public root is the minimal entry
+  screen; the whole product wears the official brand palette —
+  off-white `#EFEFEF`, lemon-lime `#E8FF40`, deep green `#203627`, sky
+  blue `#9DC4D5` — gated by a WCAG contrast check
+  (`npm run check:contrast`). The Template Library, the seven-step
+  onboarding wizard and the Stage 02 account foundation (verified
+  email, sign-in, recovery, RLS on every user table) all continue to
+  work unchanged.
+
+**Product language:** Day = Scene · Week = Episode · ~90 days =
+Season. Details in [`docs/SEASONS.md`](docs/SEASONS.md) and
+[`docs/PLANNING-ENGINE.md`](docs/PLANNING-ENGINE.md).
 
 ## Stack
 
@@ -75,6 +91,31 @@ redirect URLs):** see [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md).
 | `npm run db:test` | Apply migrations to a real PostgreSQL and assert schema, RLS and privilege behaviours (executable harness; requires any PostgreSQL 15+) |
 | `node scripts/contrast-check.mjs` | Verify every token contrast pair in both themes (WCAG AA) |
 
+## Access without email infrastructure (preview mode)
+
+For the owner's private preview environment only:
+
+```bash
+# .env.local (or the Vercel preview project) — NEVER in production
+YEP_PREVIEW_ACCESS_ENABLED=true
+YEP_PREVIEW_ACCESS_SECRET=$(openssl rand -hex 32)
+```
+
+Then register normally at `/register` (any six digits complete the
+clearly-labelled preview verification step), or bootstrap an account
+from a terminal:
+
+```bash
+curl -X POST "https://<preview-url>/api/preview/bootstrap" \
+  -H "content-type: application/json" \
+  -H "x-yep-preview-secret: $YEP_PREVIEW_ACCESS_SECRET" \
+  -d '{"displayName":"Your Name","email":"you@example.com","password":"Chosen1Password"}'
+```
+
+Both variables unset (the default) keeps production authentication
+exactly as before. Full walkthrough, guarantees and disabling
+instructions: [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md).
+
 ## Accounts & data model (this release)
 
 - **Auth flows:** registration (+ email verification, resend with
@@ -84,11 +125,16 @@ redirect URLs):** see [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md).
   `src/proxy.ts`. New users are directed into onboarding and returned
   to their saved step; completed users go straight to Now Playing.
 - **Tables** (`supabase/migrations/0001_user_foundation.sql`,
-  `0002_private_storage_buckets.sql`, `0003_onboarding.sql`):
+  `0002_private_storage_buckets.sql`, `0003_onboarding.sql`,
+  `0004_template_library.sql`, `0005_season_planning_engine.sql`):
   `user_profiles`, `user_preferences`, `user_onboarding`,
-  `user_subscriptions`, `user_roles`, `user_activity_log` — UUID keys,
-  foreign keys to `auth.users` with deliberate cascades, indexes and
-  check constraints.
+  `user_subscriptions`, `user_roles`, `user_activity_log`,
+  `template_favourites`, `user_template_selections`, plus the Stage 07
+  planning engine — `seasons`, `season_milestones`,
+  `season_activities`, `activity_outcomes`, `activity_waiting_on`,
+  `season_changes`, `daily_scenes`, `weekly_reviews`,
+  `timeline_events` — UUID keys, foreign keys to `auth.users` with
+  deliberate cascades, indexes and check constraints.
 - **Onboarding:** `user_onboarding` stores the wizard's saved step and
   answers (RLS: own row only, `completed_at` fenced from clients);
   `complete_user_onboarding()` is the single trusted path to flip the

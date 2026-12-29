@@ -27,6 +27,486 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      seasons: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          description: string | null;
+          outcome: string | null;
+          category: Database["public"]["Enums"]["season_category"];
+          custom_category: string | null;
+          start_date: string;
+          target_date: string | null;
+          review_date: string | null;
+          status: Database["public"]["Enums"]["season_status"];
+          template_id: string | null;
+          template_selection_id: string | null;
+          completed_at: string | null;
+          submission_key: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          description?: string | null;
+          outcome?: string | null;
+          category?: Database["public"]["Enums"]["season_category"];
+          custom_category?: string | null;
+          start_date?: string;
+          target_date?: string | null;
+          review_date?: string | null;
+          status?: Database["public"]["Enums"]["season_status"];
+          template_id?: string | null;
+          template_selection_id?: string | null;
+          completed_at?: string | null;
+          submission_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          description?: string | null;
+          outcome?: string | null;
+          category?: Database["public"]["Enums"]["season_category"];
+          custom_category?: string | null;
+          start_date?: string;
+          target_date?: string | null;
+          review_date?: string | null;
+          status?: Database["public"]["Enums"]["season_status"];
+          template_id?: string | null;
+          template_selection_id?: string | null;
+          completed_at?: string | null;
+          submission_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "seasons_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "seasons_template_selection_id_fkey";
+            columns: ["template_selection_id"];
+            isOneToOne: false;
+            referencedRelation: "user_template_selections";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      season_milestones: {
+        Row: {
+          id: string;
+          season_id: string;
+          user_id: string;
+          title: string;
+          description: string | null;
+          target_date: string | null;
+          position: number;
+          status: Database["public"]["Enums"]["milestone_status"];
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          season_id: string;
+          user_id: string;
+          title: string;
+          description?: string | null;
+          target_date?: string | null;
+          position?: number;
+          status?: Database["public"]["Enums"]["milestone_status"];
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          season_id?: string;
+          user_id?: string;
+          title?: string;
+          description?: string | null;
+          target_date?: string | null;
+          position?: number;
+          status?: Database["public"]["Enums"]["milestone_status"];
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "season_milestones_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "seasons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "season_milestones_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      season_activities: {
+        Row: {
+          id: string;
+          season_id: string;
+          milestone_id: string | null;
+          parent_activity_id: string | null;
+          user_id: string;
+          title: string;
+          description: string | null;
+          due_date: string | null;
+          estimated_minutes: number | null;
+          priority: Database["public"]["Enums"]["activity_priority"];
+          status: Database["public"]["Enums"]["activity_status"];
+          position: number;
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          season_id: string;
+          milestone_id?: string | null;
+          parent_activity_id?: string | null;
+          user_id: string;
+          title: string;
+          description?: string | null;
+          due_date?: string | null;
+          estimated_minutes?: number | null;
+          priority?: Database["public"]["Enums"]["activity_priority"];
+          status?: Database["public"]["Enums"]["activity_status"];
+          position?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          season_id?: string;
+          milestone_id?: string | null;
+          parent_activity_id?: string | null;
+          user_id?: string;
+          title?: string;
+          description?: string | null;
+          due_date?: string | null;
+          estimated_minutes?: number | null;
+          priority?: Database["public"]["Enums"]["activity_priority"];
+          status?: Database["public"]["Enums"]["activity_status"];
+          position?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "season_activities_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "seasons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "season_activities_milestone_id_fkey";
+            columns: ["milestone_id"];
+            isOneToOne: false;
+            referencedRelation: "season_milestones";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "season_activities_parent_activity_id_fkey";
+            columns: ["parent_activity_id"];
+            isOneToOne: false;
+            referencedRelation: "season_activities";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "season_activities_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      activity_outcomes: {
+        Row: {
+          id: string;
+          activity_id: string;
+          user_id: string;
+          outcome: Database["public"]["Enums"]["activity_outcome"];
+          note: string | null;
+          achieved: string | null;
+          remaining: string | null;
+          scene_date: string;
+          recorded_at: string;
+        };
+        Insert: {
+          id?: string;
+          activity_id: string;
+          user_id: string;
+          outcome: Database["public"]["Enums"]["activity_outcome"];
+          note?: string | null;
+          achieved?: string | null;
+          remaining?: string | null;
+          scene_date?: string;
+          recorded_at?: string;
+        };
+        Update: {
+          id?: string;
+          activity_id?: string;
+          user_id?: string;
+          outcome?: Database["public"]["Enums"]["activity_outcome"];
+          note?: string | null;
+          achieved?: string | null;
+          remaining?: string | null;
+          scene_date?: string;
+          recorded_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "activity_outcomes_activity_id_fkey";
+            columns: ["activity_id"];
+            isOneToOne: false;
+            referencedRelation: "season_activities";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "activity_outcomes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      activity_waiting_on: {
+        Row: {
+          id: string;
+          activity_id: string;
+          user_id: string;
+          reason: string;
+          involved: string | null;
+          expected_follow_up: string | null;
+          status: Database["public"]["Enums"]["waiting_status"];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          activity_id: string;
+          user_id: string;
+          reason: string;
+          involved?: string | null;
+          expected_follow_up?: string | null;
+          status?: Database["public"]["Enums"]["waiting_status"];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          activity_id?: string;
+          user_id?: string;
+          reason?: string;
+          involved?: string | null;
+          expected_follow_up?: string | null;
+          status?: Database["public"]["Enums"]["waiting_status"];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "activity_waiting_on_activity_id_fkey";
+            columns: ["activity_id"];
+            isOneToOne: false;
+            referencedRelation: "season_activities";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "activity_waiting_on_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      season_changes: {
+        Row: {
+          id: string;
+          season_id: string;
+          user_id: string;
+          kind: Database["public"]["Enums"]["season_change_kind"];
+          summary: string;
+          adjustments: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          season_id: string;
+          user_id: string;
+          kind: Database["public"]["Enums"]["season_change_kind"];
+          summary: string;
+          adjustments?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          season_id?: string;
+          user_id?: string;
+          kind?: Database["public"]["Enums"]["season_change_kind"];
+          summary?: string;
+          adjustments?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "season_changes_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "seasons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "season_changes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      daily_scenes: {
+        Row: {
+          user_id: string;
+          scene_date: string;
+          focus: string | null;
+          reflection: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          scene_date?: string;
+          focus?: string | null;
+          reflection?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          scene_date?: string;
+          focus?: string | null;
+          reflection?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_scenes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      weekly_reviews: {
+        Row: {
+          id: string;
+          user_id: string;
+          week_start: string;
+          learned: string | null;
+          focus_next: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          week_start: string;
+          learned?: string | null;
+          focus_next?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          week_start?: string;
+          learned?: string | null;
+          focus_next?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "weekly_reviews_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      timeline_events: {
+        Row: {
+          id: string;
+          user_id: string;
+          season_id: string | null;
+          event_type: string;
+          metadata: Json;
+          occurred_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          season_id?: string | null;
+          event_type: string;
+          metadata?: Json;
+          occurred_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          season_id?: string | null;
+          event_type?: string;
+          metadata?: Json;
+          occurred_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "timeline_events_season_id_fkey";
+            columns: ["season_id"];
+            isOneToOne: false;
+            referencedRelation: "seasons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "timeline_events_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_profiles: {
         Row: {
           id: string;
@@ -391,6 +871,10 @@ export type Database = {
         Args: { p_event_type: string; p_metadata?: Json };
         Returns: undefined;
       };
+      mark_template_selection_converted: {
+        Args: { p_selection_id: string };
+        Returns: undefined;
+      };
       set_updated_at: {
         Args: Record<string, never>;
         Returns: undefined;
@@ -406,6 +890,28 @@ export type Database = {
       user_theme: "system" | "light" | "dark";
       subscription_status: "trialing" | "active" | "past_due" | "paused" | "cancelled" | "expired";
       billing_interval: "monthly" | "yearly";
+      season_status:
+        | "draft"
+        | "active"
+        | "paused"
+        | "waiting"
+        | "completed"
+        | "archived"
+        | "abandoned";
+      season_category:
+        | "money_finance"
+        | "education_learning"
+        | "business_career"
+        | "personal_development"
+        | "life_events"
+        | "wellbeing_relationships"
+        | "custom";
+      milestone_status: "active" | "completed";
+      activity_status: "todo" | "done" | "paused" | "waiting" | "cancelled";
+      activity_priority: "low" | "normal" | "high";
+      activity_outcome: "done" | "couldnt" | "done_differently" | "partial";
+      waiting_status: "waiting" | "resolved";
+      season_change_kind: "plot_twist" | "adjustment";
     };
     CompositeTypes: Record<string, never>;
   };

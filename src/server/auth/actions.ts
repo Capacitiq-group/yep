@@ -21,6 +21,8 @@ import { getProfile } from "@/server/auth/profile-service";
 import { getOnboardingResumePath } from "@/server/onboarding/service";
 import { getSessionUser } from "@/server/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isPreviewAccessEnabled } from "@/lib/preview-access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -74,6 +76,70 @@ export async function registerAction(
   const { displayName, email, password } = parsed.data;
   const siteUrl = await getSiteUrl();
   let registeredUserId: string | null = null;
+
+  // ── Preview access mode (Stage 07, Part A) ─────────────────────────
+  // Only in the authorised preview environment (explicit env flag +
+  // secret; disabled by default). The account is created through the
+  // server-side admin client as a GENUINE Supabase Auth user with the
+  // email already confirmed, then the user is signed in through the
+  // ordinary anon client so the session is a real one. No password is
+  // stored anywhere custom, no localStorage, no fake identity. When the
+  // mode is disabled (production), this branch never runs and the
+  // genuine email-verification flow below applies unchanged.
+  if (isPreviewAccessEnabled()) {
+    try {
+      const admin = createAdminClient();
+      const { data: created, error: createError } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { display_name: displayName },
+      });
+
+      if (createError) {
+        console.error(`[register:preview] ${createError.code ?? "unknown"}: ${createError.message}`);
+        // Preserve the documented duplicate-account exception.
+        if (createError.code === "email_exists" || /already.*registered|already.*exists/i.test(createError.message)) {
+          const copy = authErrorCopy("user_already_exists");
+          return errorState(copy.title, copy.message);
+        }
+        return errorState(
+          "Account not created",
+          "The preview environment could not create the account. Check the server logs or try again in a moment."
+        );
+      }
+
+      if (created.user) {
+        registeredUserId = created.user.id;
+      }
+
+      // Establish the real session through the anon client (RLS-bound,
+      // httpOnly cookies maintained by the proxy — same as any login).
+      const supabase = await createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) {
+        console.error(`[register:preview] sign-in after create failed: ${signInError.message}`);
+        return errorState(
+          "Account created — one more step",
+          `Your Yep account exists for ${email}. Sign in on the login screen with your email and password to continue.`
+        );
+      }
+
+      if (registeredUserId) {
+        await logUserActivity(registeredUserId, "login", { source: "preview_signup" });
+      }
+    } catch (error) {
+      console.error("[register:preview] unexpected failure:", error);
+      return errorStateFrom(error);
+    }
+
+    // The simulated verification screen is part of the preview flow:
+    // the account is already confirmed server-side, but the owner
+    // explicitly asked to keep the familiar "enter a code" step, clearly
+    // labelled as preview verification. Any six digits are accepted
+    // there (and ONLY there).
+    redirect("/verify-email?preview=1");
+  }
 
   try {
     const supabase = await createClient();

@@ -54,18 +54,26 @@ export function PersonaliseForm({ template }: PersonaliseFormProps) {
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
             Your personalised copy of &ldquo;{template.name}&rdquo; is stored
-            safely, with the milestones and activities you kept. The plan
-            builder that turns it into a living journey is part of the next
-            update — nothing was faked in the meantime, and nothing was lost.
+            safely, with the milestones and activities you kept. Turn it into
+            a real Season whenever you&apos;re ready — every part stays yours
+            to change, and the original template is untouched.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
-            You&rsquo;ll start from this selection when it arrives, and you can
-            change every part of it then.
+            Nothing about the shared template changed — this is your private
+            starting point.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/app/now" className={buttonStyles("primary", "md")}>
-            Go to Now Playing
+          {state.selectionId ? (
+            <Link
+              href={`/app/seasons/new/template/${state.selectionId}`}
+              className={buttonStyles("primary", "md")}
+            >
+              Start your Season now
+            </Link>
+          ) : null}
+          <Link href="/app/seasons" className="text-sm font-bold text-accent-strong hover:underline">
+            My Seasons
           </Link>
           <Link
             href="/app/templates"

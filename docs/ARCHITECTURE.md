@@ -1,8 +1,8 @@
 # Yep — Architecture
 
-Status: **Stage 06 — Template Library, brand correction & public
-entry experience**. This document describes what exists today and the
-conventions every later stage must follow.
+Status: **Stage 07 — Season & Planning Engine, real application
+access & preview authentication**. This document describes what exists
+today and the conventions every later stage must follow.
 
 ## 1. System at a glance
 
@@ -37,7 +37,7 @@ else.
 | `src/components/ui/` | Reusable presentational components (Button, Card, Badge, Container, Input, Select, PasswordInput, Checkbox, Field, Alert, SubmitButton). State-complete: hover, focus, pressed, disabled, loading. |
 | `src/components/layout/` | Layout chrome: public site header, app header (mobile/tablet) and the `layout/app/` shell parts — sidebar, sidebar nav, mobile bottom nav, account menu, page header, hash scroll. |
 | `src/config/` | Product identity strings and the central navigation model (`appNavItems` — the single source of truth for routes, labels, icons and page titles). |
-| `src/features/` | Feature-layer components: `auth/` forms, `settings/` profile & preferences editors, `onboarding/` the Stage 05 wizard (step metadata + step UIs), `templates/` the Stage 06 Template Library (types, seed-data catalogue, library helpers, UI components), `design-system/` gallery. |
+| `src/features/` | Feature-layer components: `auth/` forms (+ the preview six-digit verification), `settings/` profile & preferences editors, `onboarding/` the Stage 05 wizard, `templates/` the Stage 06 Template Library, `seasons/` the Stage 07 Season UI (draft form, workspace, dialogs, lifecycle controls), `today/` the Daily Scene card, `weekly-review/` the Episode form, `design-system/` gallery. |
 | `src/lib/supabase/` | Browser, server (anon + cookies), proxy and admin (service-role) clients; shared config gate; generated database types. |
 | `src/lib/auth/` | Auth-specific pure logic: safe redirects, error copy, action-state shape. |
 | `src/lib/validation/` | Shared Zod schemas (auth forms, profile, preferences, avatar rules) used by client AND server. |
@@ -47,9 +47,9 @@ else.
 | `src/lib/env.ts` | Environment variable registry + safe accessors. |
 | `src/lib/errors.ts` | Shared error classes (`EnvVarMissingError`, `IntegrationError`). |
 | `src/lib/utils/` | Small helpers (`cn`). |
-| `src/server/` | Server-side business logic (see `src/server/README.md`): `auth/` session, actions and profile services; `onboarding/` wizard state, step actions and the completion RPC caller; `templates/` favourites + personalised selections (Stage 06). |
+| `src/server/` | Server-side business logic (see `src/server/README.md`): `auth/` session, actions, profile services and the preview actions; `onboarding/` wizard state and completion; `templates/` favourites + selections; `seasons/` the Stage 07 planning engine — service, outcomes, changes, reviews, now-playing, story, actions and date helpers. |
 | `src/types/` | Cross-cutting shared types (`Result`, helpers). |
-| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets, onboarding, template library). |
+| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets, onboarding, template library, season & planning engine). |
 | `supabase/tests/` | Executable migration/RLS verification harness (sections A–K, one per security claim area). |
 | `tests/` | Vitest unit tests (lib, server, features, ui) + shared stubs. |
 | `scripts/check-contrast.mjs` | Palette contrast gate (`npm run check:contrast`): WCAG ratios for every rendered foreground/background pair, plus banned-colour guardrails. |
@@ -66,15 +66,15 @@ intentionally avoided.
 | 1 | Onboarding — **shipped in Stage 05** | `src/features/onboarding` + `src/app/(onboarding)` + `src/server/onboarding` |
 | 2 | Template Library — **shipped in Stage 06** | `src/features/templates` + `src/app/(application)/app/templates` + `src/server/templates` + migration 0004 |
 | 3 | Goal Understanding & Plan Building | `src/features/planning` + `src/lib/ai` (DeepSeek) |
-| 4 | Seasons & Milestones | `src/features/seasons` + `supabase/migrations` |
-| 5 | Now Playing / Today's Scene | `src/features/today` + `src/app/today` |
-| 6 | Progress Recording | `src/features/progress` |
-| 7 | Detour | `src/features/detour` |
-| 8 | Plot Twist | `src/features/plot-twist` |
-| 9 | Waiting Room | `src/features/waiting-room` |
-| 10 | Weekly Episode Review | `src/features/weekly-review` |
-| 11 | Timeline of Proof / My Story | `src/features/story` |
-| 12 | Comeback & Graceful Consistency | `src/features/comeback` |
+| 4 | Seasons & Milestones — **shipped in Stage 07** | `src/features/seasons` + `src/server/seasons` + migration 0005 |
+| 5 | Now Playing / Today's Scene — **shipped in Stage 07** | `src/features/today` + `src/app/(application)/app/now` |
+| 6 | Progress Recording — **shipped in Stage 07** (outcome records) | `src/server/seasons/outcomes.ts` |
+| 7 | Detour — **shipped in Stage 07** | `src/features/seasons/components/activity-card.tsx` |
+| 8 | Plot Twist — **shipped in Stage 07** | `src/features/seasons/components/plot-twist-dialog.tsx` + `src/server/seasons/changes.ts` |
+| 9 | Waiting Room — **shipped in Stage 07** | `src/server/seasons/outcomes.ts` + Waiting Room UI |
+| 10 | Weekly Episode Review — **shipped in Stage 07** | `src/features/weekly-review` + `src/app/(application)/app/episode` |
+| 11 | Timeline of Proof / My Story — **shipped in Stage 07** | `src/server/seasons/story.ts` + `src/app/(application)/app/story` |
+| 12 | Comeback & Graceful Consistency — **first indicators shipped in Stage 07** | Now Playing "Your proof, gently" |
 | 13 | Personal Insights | `src/features/insights` |
 | 14 | AI assistance & credit management | `src/features/ai-credits` + `src/lib/ai` |
 | 15 | Subscriptions & payments | `src/features/billing` + `src/lib/payments` + `src/app/api/webhooks/paystack` |
@@ -87,6 +87,9 @@ intentionally avoided.
 ## 4. Environment & secrets discipline
 
 - All variable names are registered in `src/lib/env.ts`.
+- Stage 07 adds the optional preview pair
+  (`YEP_PREVIEW_ACCESS_ENABLED` / `YEP_PREVIEW_ACCESS_SECRET`) — both
+  server-side, disabled by default; see `docs/AUTHENTICATION.md`.
 - Secrets are read **lazily at call time** inside `server-only` modules,
   so the app builds, boots and renders without credentials, and any
   missing configuration surfaces as a descriptive
@@ -152,7 +155,27 @@ ADR-0006):
 | Table | Ownership | Client access |
 | --- | --- | --- |
 | `template_favourites` | one row per (user, template) (FK cascade) | select/insert/delete **own rows** |
-| `user_template_selections` | personalised copies of templates (FK cascade) | select/insert **own rows**; no update/delete grants yet — the `selected → converted/dismissed` lifecycle is reserved for the Stage 07 plan engine's server-side path |
+| `user_template_selections` | personalised copies of templates (FK cascade) | select/insert **own rows**; status transitions go through the Stage 07 `mark_template_selection_converted()` RPC — no client update grant exists |
+
+`supabase/migrations/0005_season_planning_engine.sql` adds the Stage 07
+planning engine:
+
+| Table | Ownership | Client access |
+| --- | --- | --- |
+| `seasons` | one row per user Season (FK cascade) | select/insert/update/delete **own rows**; duplicate submissions blocked by a partial unique `(user_id, submission_key)` index |
+| `season_milestones` | milestones of a Season (FK cascade) | own rows; `position` ordering, status + completion columns |
+| `season_activities` | activities of a Season (FK cascade) | own rows; `milestone_id ON DELETE SET NULL` keeps activity history; `parent_activity_id` links Detours |
+| `activity_outcomes` | append-only honest completion records (FK cascade via activity) | select/insert own rows only — **no update/delete grants** |
+| `activity_waiting_on` | the Waiting Room (FK cascade via activity) | select/insert/update own rows; one ACTIVE record per activity (partial unique index) |
+| `season_changes` | Plot Twists & adjustment history (FK cascade) | select/insert own rows only |
+| `daily_scenes` | one Scene per user per day (PK `(user_id, scene_date)`) | select/insert/update own rows |
+| `weekly_reviews` | one Episode review per week (unique `(user_id, week_start)`) | select/insert/update own rows |
+| `timeline_events` | the Timeline of Proof (FK cascade; `season_id ON DELETE SET NULL` keeps the story) | select/insert own rows only |
+
+All user tables: RLS enabled, blanket grants revoked, policies scoped
+to `auth.uid()`. Every claim above is enforced by the executable
+harness in `supabase/tests/run-local-tests.mjs` (168 checks across
+sections A–M).
 
 All user tables: RLS enabled, blanket grants revoked, policies scoped
 to `auth.uid()`. Every claim in these tables is enforced by the
@@ -203,7 +226,15 @@ distinguishable; inactivity never erases records.
    owner's uid folder (enforced by policy), rendered via short-lived
    signed URLs.
 8. **Verified claims.** The RLS/privilege model is asserted
-   automatically by `supabase/tests/run-local-tests.mjs` (88 checks).
+   automatically by `supabase/tests/run-local-tests.mjs` (168 checks,
+   sections A–M).
+9. **Preview access is a closed gate.** `src/lib/preview-access.ts`
+   fails closed: without BOTH environment variables, simulated
+   verification is refused and the bootstrap endpoint 404s. The
+   service-role key never leaves server-only modules; the preview
+   secret is compared timing-safe and never serialised. Production
+   authentication is untouched (asserted by
+   `tests/server/preview-auth.test.ts`).
 
 ## 10. Testing strategy
 

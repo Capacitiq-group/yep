@@ -1,0 +1,329 @@
+/**
+ * Shared in-memory Supabase client stub for service tests.
+ *
+ * Implements the subset of supabase-js the Stage 07 services use —
+ * chained filters (eq/is/in/not/gte/lte), ordering, limits, ranges,
+ * insert/update/upsert/delete with mutation capture, maybeSingle/single,
+ * count selects and RPC calls — so the REAL service code runs against a
+ * predictable data store. Live database behaviour (RLS, constraints,
+ * cascades) is asserted separately by the SQL harness in
+ * supabase/tests/run-local-tests.mjs (requires a PostgreSQL server).
+ */
+
+export type Row = Record<string, unknown>;
+
+/** Column defaults the real database applies on insert. */
+const DEFAULT_COLUMN_DEFAULTS: Record<string, Row> = {
+  season_activities: { status: "todo", priority: "normal" },
+  season_milestones: { status: "active" },
+  seasons: { status: "draft" },
+  activity_waiting_on: { status: "waiting" },
+};
+
+export interface WriteLogEntry {
+  table: string;
+  op: "insert" | "update" | "upsert" | "delete";
+  payload: unknown;
+  /** Column filters applied at write time (delete/update). */
+  filters: Array<[string, unknown]>;
+}
+
+export interface RpcCall {
+  fn: string;
+  args: Record<string, unknown>;
+}
+
+interface FakeClientOptions {
+  tables: Record<string, Row[]>;
+  /** Injected failure for the operation, keyed "op:table" (insert:seasons). */
+  failures?: Record<string, string>;
+  writes?: WriteLogEntry[];
+  rpcs?: RpcCall[];
+  /** Sequence returned for `.select().single()` inserts (ids). */
+  insertIds?: string[];
+}
+
+/** Resolve a column reference, including PostgREST `col->>key`. */
+function resolveColumn(row: Row, column: string): unknown {
+  const arrow = column.match(/^(.+?)->>(\w+)$/);
+  if (arrow) {
+    const base = row[arrow[1]];
+    if (typeof base === "object" && base !== null) {
+      return (base as Row)[arrow[2]];
+    }
+    return undefined;
+  }
+  return row[column];
+}
+
+function compareDates(a: unknown, b: unknown): number {
+  const av = String(a ?? "");
+  const bv = String(b ?? "");
+  return av < bv ? -1 : av > bv ? 1 : 0;
+}
+
+export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [], insertIds }: FakeClientOptions) {
+  let insertCounter = 0;
+
+  function makeBuilder(table: string) {
+    let op: "select" | "insert" | "update" | "upsert" | "delete" | "rpc" = "select";
+    let payload: Row | null = null;
+    let selectOptions: { count?: string; head?: boolean } = {};
+    let wantSingle: "single" | "maybeSingle" | null = null;
+    const filters: Array<[string, unknown]> = [];
+    let conflictKeys: string[] | null = null;
+    let isNullColumn: string | null = null;
+    let inFilter: { column: string; values: unknown[] } | null = null;
+    let notNullColumn: string | null = null;
+    const rangeFilters: Array<{ column: string; gte?: unknown; lte?: unknown }> = [];
+    let orderColumn: string | null = null;
+    let orderAscending = true;
+    let limitCount: number | null = null;
+    let rangeStart: number | null = null;
+    let rangeEnd: number | null = null;
+
+    const builder = {
+      select(columns?: unknown, options?: { count?: string; head?: boolean }) {
+        selectOptions = options ?? {};
+        return builder;
+      },
+      eq(column: string, value: unknown) {
+        filters.push([column, value]);
+        return builder;
+      },
+      is(column: string, value: null) {
+        if (value === null) isNullColumn = column;
+        return builder;
+      },
+      in(column: string, values: unknown[]) {
+        inFilter = { column, values };
+        return builder;
+      },
+      not(column: string, _operator: string, value: null) {
+        if (value === null) notNullColumn = column;
+        return builder;
+      },
+      gte(column: string, value: unknown) {
+        rangeFilters.push({ column, gte: value });
+        return builder;
+      },
+      lte(column: string, value: unknown) {
+        rangeFilters.push({ column, lte: value });
+        return builder;
+      },
+      order(column: string, options?: { ascending?: boolean }) {
+        orderColumn = column;
+        orderAscending = options?.ascending ?? true;
+        return builder;
+      },
+      limit(count: number) {
+        limitCount = count;
+        return builder;
+      },
+      range(start: number, end: number) {
+        rangeStart = start;
+        rangeEnd = end;
+        return builder;
+      },
+      insert(row: Row) {
+        op = "insert";
+        payload = row;
+        return builder;
+      },
+      update(row: Row) {
+        op = "update";
+        payload = row;
+        return builder;
+      },
+      upsert(row: Row, options?: { onConflict?: string }) {
+        op = "upsert";
+        payload = row;
+        conflictKeys = options?.onConflict?.split(",").map((key) => key.trim()) ?? null;
+        return builder;
+      },
+      delete() {
+        op = "delete";
+        return builder;
+      },
+      rpc(fn: string, args: Record<string, unknown> = {}) {
+        op = "rpc";
+        rpcs.push({ fn, args });
+        return builder;
+      },
+      async maybeSingle() {
+        wantSingle = "maybeSingle";
+        return run();
+      },
+      async single() {
+        wantSingle = "single";
+        return run();
+      },
+      then(
+        resolve: (value: unknown) => void,
+        reject: (reason?: unknown) => void
+      ) {
+        return run().then(resolve, reject);
+      },
+    };
+
+    function applyFilters(rows: Row[]): Row[] {
+      let filtered = rows.filter((row) =>
+        filters.every(([column, value]) => resolveColumn(row, column) === value)
+      );
+      if (isNullColumn) {
+        filtered = filtered.filter((row) => resolveColumn(row, isNullColumn as string) === null);
+      }
+      if (notNullColumn) {
+        filtered = filtered.filter((row) => resolveColumn(row, notNullColumn as string) !== null);
+      }
+      if (inFilter) {
+        filtered = filtered.filter((row) =>
+          (inFilter as { column: string; values: unknown[] }).values.includes(
+            resolveColumn(row, (inFilter as { column: string }).column)
+          )
+        );
+      }
+      for (const range of rangeFilters) {
+        if (range.gte !== undefined) {
+          filtered = filtered.filter((row) => compareDates(resolveColumn(row, range.column), range.gte) >= 0);
+        }
+        if (range.lte !== undefined) {
+          filtered = filtered.filter((row) => compareDates(resolveColumn(row, range.column), range.lte) <= 0);
+        }
+      }
+      return filtered;
+    }
+
+    async function run(): Promise<{
+      data: Row | Row[] | null;
+      error: { message: string; code?: string } | null;
+      count: number | null;
+    }> {
+      const rows = tables[table] ?? [];
+      const failure = failures[`${op}:${table}`];
+      if (failure) {
+        return { data: null, error: { message: failure }, count: null };
+      }
+
+      // RPC resolves immediately (mark_template_selection_converted …).
+      if (op === "rpc") {
+        return { data: null, error: null, count: null };
+      }
+
+      if (op === "select") {
+        let filtered = applyFilters(rows);
+        if (orderColumn) {
+          filtered = [...filtered].sort((a, b) => {
+            const result = compareDates(a[orderColumn as string], b[orderColumn as string]);
+            return orderAscending ? result : -result;
+          });
+        }
+        if (rangeStart !== null && rangeEnd !== null) {
+          filtered = filtered.slice(rangeStart, rangeEnd + 1);
+        }
+        if (limitCount !== null) {
+          filtered = filtered.slice(0, limitCount);
+        }
+        if (wantSingle === "maybeSingle") {
+          return { data: filtered[0] ?? null, error: null, count: null };
+        }
+        if (wantSingle === "single") {
+          return { data: filtered[0] ?? null, error: filtered.length === 0 ? { message: "no rows" } : null, count: null };
+        }
+        if (selectOptions.count === "exact") {
+          return { data: selectOptions.head ? null : filtered, count: filtered.length, error: null };
+        }
+        return { data: filtered, count: filtered.length, error: null };
+      }
+
+      if (op === "insert") {
+        writes.push({ table, op, payload, filters });
+        const rowsToInsert = Array.isArray(payload) ? payload : [payload];
+        const inserted: Row[] = [];
+        for (const row of rowsToInsert) {
+          const id = insertIds?.[insertCounter] ?? `row-${table}-${insertCounter + 1}`;
+          insertCounter += 1;
+          const full: Row = {
+            // Database column defaults the client omits.
+            ...(DEFAULT_COLUMN_DEFAULTS[table] ?? {}),
+            created_at: "2026-12-28T00:00:00.000Z",
+            updated_at: "2026-12-28T00:00:00.000Z",
+            recorded_at: "2026-12-28T00:00:00.000Z",
+            occurred_at: "2026-12-28T00:00:00.000Z",
+            ...((row as Row) ?? {}),
+            id,
+          };
+          rows.push(full);
+          inserted.push(full);
+        }
+        tables[table] = rows;
+        if (wantSingle) {
+          return { data: inserted[0] ?? null, error: null, count: null };
+        }
+        return { data: inserted, error: null, count: null };
+      }
+
+      if (op === "update") {
+        writes.push({ table, op, payload, filters });
+        let updated = 0;
+        for (const row of applyFilters(rows)) {
+          Object.assign(row, payload as Row);
+          updated += 1;
+        }
+        tables[table] = rows;
+        // Supabase update returns the affected rows (service code uses
+        // select() chains occasionally; plain updates return data: []).
+        return { data: [], error: null, count: updated };
+      }
+
+      if (op === "upsert") {
+        writes.push({ table, op, payload, filters });
+        const keyColumns =
+          conflictKeys ??
+          Object.keys(payload as Row).filter((key) =>
+            ["user_id", "template_id", "activity_id", "season_id"].includes(key)
+          );
+        const existing = rows.find((row) =>
+          keyColumns.every((key) => row[key] === (payload as Row)[key])
+        );
+        let upserted: Row;
+        if (existing) {
+          Object.assign(existing, payload as Row);
+          upserted = existing;
+        } else {
+          upserted = { ...(payload as Row) };
+          rows.push(upserted);
+        }
+        tables[table] = rows;
+        if (wantSingle === "single") {
+          return { data: upserted, error: null, count: null };
+        }
+        return { data: null, error: null, count: null };
+      }
+
+      // delete
+      writes.push({ table, op, payload: null, filters });
+      const doomed = new Set(applyFilters(rows));
+      tables[table] = rows.filter((row) => !doomed.has(row));
+      return { data: null, error: null, count: null };
+    }
+
+    return builder;
+  }
+
+  return {
+    from(table: string) {
+      return makeBuilder(table);
+    },
+    rpc(fn: string, args: Record<string, unknown> = {}) {
+      rpcs.push({ fn, args });
+      return Promise.resolve({ data: null, error: null, count: null });
+    },
+    /** Direct access for assertions (mirror of the store). */
+    tables,
+    writes,
+    rpcs,
+  };
+}
+
+export type FakeClient = ReturnType<typeof buildFakeClient>;
