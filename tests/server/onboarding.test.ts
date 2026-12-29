@@ -112,14 +112,14 @@ describe("resumePathForStatus", () => {
       "/onboarding/step/1"
     );
     expect(resumePathForStatus({ completed: false, currentStep: 99 })).toBe(
-      "/onboarding/step/7"
+      "/onboarding/step/8"
     );
   });
 });
 
 describe("onboardingAnswersToColumns", () => {
   it("emits only the columns present in the answers", () => {
-    // Each step owns its own columns; a step-6 save must never touch
+    // Each step owns its own columns; a step-7 save must never touch
     // the columns saved by step 3.
     expect(onboardingAnswersToColumns({})).toEqual({});
     expect(onboardingAnswersToColumns({ startingPath: "template" })).toEqual({
@@ -139,6 +139,8 @@ describe("onboardingAnswersToColumns", () => {
       planningFrequency: "weekly",
       planningStyle: "simple",
       reminderPreference: "none",
+      firstFocusTitle: "Run a 10k",
+      firstFocusOutcome: null,
       startingPath: "template",
     };
     expect(onboardingAnswersToColumns(answers)).toEqual({
@@ -149,6 +151,8 @@ describe("onboardingAnswersToColumns", () => {
       planning_frequency: "weekly",
       planning_style: "simple",
       reminder_preference: "none",
+      first_focus_title: "Run a 10k",
+      first_focus_outcome: null,
       starting_path: "template",
     });
   });
@@ -215,13 +219,36 @@ describe("validateStepAnswers", () => {
     }
   });
 
-  it("requires step 6 to choose a path", () => {
-    expect(validateStepAnswers(6, {}).ok).toBe(false);
-    expect(validateStepAnswers(6, { startingPath: "explore" }).ok).toBe(true);
+  it("stores the optional step 6 first-focus sketch (Stage 08)", () => {
+    const result = validateStepAnswers(6, {
+      firstFocusTitle: "  Run a 10k  ",
+      firstFocusOutcome: "",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.answers.firstFocusTitle).toBe("Run a 10k");
+      expect(result.answers.firstFocusOutcome).toBeNull();
+    }
+    // Both answers skipped stays valid.
+    const skipped = validateStepAnswers(6, { firstFocusTitle: "", firstFocusOutcome: "" });
+    expect(skipped.ok).toBe(true);
+    if (skipped.ok) {
+      expect(skipped.answers.firstFocusTitle).toBeNull();
+      expect(skipped.answers.firstFocusOutcome).toBeNull();
+    }
+    // Over-long answers are rejected.
+    expect(
+      validateStepAnswers(6, { firstFocusTitle: "x".repeat(161) }).ok
+    ).toBe(false);
   });
 
-  it("steps 1 and 7 persist nothing", () => {
-    for (const step of [1, 7]) {
+  it("requires step 7 to choose a path", () => {
+    expect(validateStepAnswers(7, {}).ok).toBe(false);
+    expect(validateStepAnswers(7, { startingPath: "explore" }).ok).toBe(true);
+  });
+
+  it("steps 1 and 8 persist nothing", () => {
+    for (const step of [1, 8]) {
       const result = validateStepAnswers(step, { anything: "goes" });
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.answers).toEqual({});
@@ -231,7 +258,8 @@ describe("validateStepAnswers", () => {
   it("rejects invalid payloads per step", () => {
     expect(validateStepAnswers(3, { lifeCategories: ["bogus"] }).ok).toBe(false);
     expect(validateStepAnswers(5, { planningFrequency: "hourly" }).ok).toBe(false);
-    expect(validateStepAnswers(6, { startingPath: "bogus" }).ok).toBe(false);
+    expect(validateStepAnswers(6, { firstFocusTitle: "x".repeat(999) }).ok).toBe(false);
+    expect(validateStepAnswers(7, { startingPath: "bogus" }).ok).toBe(false);
   });
 });
 

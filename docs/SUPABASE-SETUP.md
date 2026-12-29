@@ -20,7 +20,7 @@ come from your own Supabase project.
 
 ## 2. Apply the migrations
 
-Five migrations ship with the product and must be applied in order:
+Six migrations ship with the product and must be applied in order:
 
 | Migration | Contents |
 | --- | --- |
@@ -29,6 +29,7 @@ Five migrations ship with the product and must be applied in order:
 | `0003_onboarding.sql` | Stage 05: `user_onboarding` (save-and-resume wizard state) + `complete_user_onboarding()` SECURITY DEFINER RPC |
 | `0004_template_library.sql` | Stage 06: `template_favourites` + `user_template_selections` (personalised template copies), RLS, column grants |
 | `0005_season_planning_engine.sql` | Stage 07: `seasons`, `season_milestones`, `season_activities`, `activity_outcomes`, `activity_waiting_on`, `season_changes`, `daily_scenes`, `weekly_reviews`, `timeline_events`; enums, indexes, RLS, column grants, the `mark_template_selection_converted()` SECURITY DEFINER RPC and the duplicate-submission guard |
+| `0006_first_run_experience.sql` | Stage 08: `user_onboarding.first_focus_title`/`_outcome` + 1–8 step range; the `create_season_with_content()` SECURITY DEFINER RPC (transactional Season + milestones + activities + selection conversion); the `seasons_one_conversion_per_selection_idx` unique index; release-not-delete repair of duplicate selection links |
 
 **Option A — Supabase CLI (recommended):**
 
@@ -41,7 +42,8 @@ supabase db push                 # applies supabase/migrations/*.sql in order
 
 **Option B — Dashboard SQL editor:** open SQL Editor → paste the full
 contents of `0001_user_foundation.sql` → Run. Repeat for
-`0002_private_storage_buckets.sql`.
+`0002_private_storage_buckets.sql` through
+`0006_first_run_experience.sql`.
 
 After applying, generate the typed database client:
 

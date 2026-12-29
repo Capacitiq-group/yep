@@ -5,6 +5,7 @@ import { io } from "next/cache";
 import { OnboardingProgress } from "@/features/onboarding/components/onboarding-progress";
 import { AboutYouStep } from "@/features/onboarding/components/about-you-step";
 import { CompletionStep } from "@/features/onboarding/components/completion-step";
+import { FirstFocusStep } from "@/features/onboarding/components/first-focus-step";
 import { FocusAreasStep } from "@/features/onboarding/components/focus-areas-step";
 import { ReasonsStep } from "@/features/onboarding/components/reasons-step";
 import { StartingPointStep } from "@/features/onboarding/components/starting-point-step";
@@ -21,7 +22,7 @@ import {
 import { requireUser } from "@/server/auth/session";
 
 /**
- * The wizard steps, one URL each: `/onboarding/step/1` … `/onboarding/step/7`.
+ * The wizard steps, one URL each: `/onboarding/step/1` … `/onboarding/step/8`.
  *
  * Server-enforced sequence: a signed-in user may revisit any step up
  * to their saved pointer (answers are refilled from the database), but
@@ -123,10 +124,17 @@ async function StepContent({ stepParam }: { stepParam: string }) {
       ) : null}
 
       {requested === 6 ? (
-        <StartingPointStep startingPath={row?.starting_path ?? null} />
+        <FirstFocusStep
+          firstFocusTitle={row?.first_focus_title ?? null}
+          firstFocusOutcome={row?.first_focus_outcome ?? null}
+        />
       ) : null}
 
       {requested === 7 ? (
+        <StartingPointStep startingPath={row?.starting_path ?? null} />
+      ) : null}
+
+      {requested === 8 ? (
         <CompletionStep startingPath={row?.starting_path ?? null} />
       ) : null}
     </div>

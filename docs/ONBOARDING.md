@@ -1,16 +1,18 @@
-# Yep — Onboarding experience (Stage 05)
+# Yep — Onboarding experience (Stages 05 + 08)
 
-Status: **Active (Stage 05)**. This document explains the onboarding
-architecture, its database contract, its integration with the Stage 02
-authentication layer and the Stage 04 application shell, and how to
+Status: **Active (Stage 05, extended by Stage 08)**. This document
+explains the onboarding architecture, its database contract, its
+integration with the Stage 02 authentication layer and the Stage 04
+application shell, the Stage 08 first-Season connection, and how to
 extend it without duplicating existing functionality.
 
 ---
 
 ## 1. What onboarding is (and is not)
 
-Onboarding is a seven-step, save-and-resume wizard for newly
-registered users. Its tone follows the product philosophy:
+Onboarding is an eight-step, save-and-resume wizard for newly
+registered users (seven steps in Stage 05; Stage 08 inserted the
+optional "first focus" step 6). Its tone follows the product philosophy:
 
 - Users do **not** need their whole life figured out — one small
   intention is enough.
@@ -20,22 +22,24 @@ registered users. Its tone follows the product philosophy:
 - No fake progress, sample achievements or fabricated history is
   generated — ever.
 
-It is **not** a place where future product machinery lives. The Season
-engine, plan builder, AI features and template system are explicitly
-out of scope; the starting-point step only records an intent and hands
-the user to destinations that already exist.
+Onboarding still does not contain product machinery. The Season engine
+and template system remain separate; what Stage 08 added is a
+connection: the optional first-focus answers (step 6) are read back
+when the user builds their first Season, and the completion step now
+leads the "build something of my own" path straight into the guided
+first-Season builder.
 
 ## 2. Architecture at a glance
 
 ```
 src/app/(onboarding)/                 — route group with its own intentional layout
   onboarding/page.tsx                 — entry: redirects to the saved step
-  onboarding/step/[step]/page.tsx     — steps 1–7, server-enforced sequence
+  onboarding/step/[step]/page.tsx     — steps 1–8, server-enforced sequence
 src/features/onboarding/
   steps.ts                            — step metadata + display copy (data, not code)
   components/                         — one component per step + shared controls
     choice-card.tsx                   — accessible radio/checkbox cards
-    onboarding-progress.tsx           — deterministic "Step N of 7" indicator
+    onboarding-progress.tsx           — deterministic "Step N of 8" indicator
     welcome/about-you/…-step.tsx      — per-step UIs (client where forms live)
     completion-step.tsx               — completion screen
     completion-actions.tsx            — the real actions that record completion
@@ -44,6 +48,8 @@ src/server/onboarding/
   actions.ts                          — "use server" actions (save step, complete)
 src/lib/validation/onboarding.ts      — shared Zod schemas + closed value lists
 supabase/migrations/0003_onboarding.sql — table, grants, completion RPC
+supabase/migrations/0006_first_run_experience.sql — first-focus columns,
+    eight-step range, transactional Season-creation RPC (see SEASONS.md)
 ```
 
 Conventions honoured from earlier stages:
@@ -71,8 +77,9 @@ Conventions honoured from earlier stages:
 | 3 | `step/3` | What matters to you | `life_categories` (multi-select, 0–6) |
 | 4 | `step/4` | What brings you to Yep | `joining_reasons` (multi-select, 0–8) + `joining_notes` (≤500 chars, optional) |
 | 5 | `step/5` | How you prefer to work | `planning_frequency`, `planning_style`, `reminder_preference` |
-| 6 | `step/6` | Your starting point | `starting_path` (`explore` \| `template` \| `custom`) |
-| 7 | `step/7` | Completion ("Your next chapter starts here.") | none — the primary action records completion |
+| 6 | `step/6` | Your first focus (Stage 08) | `first_focus_title` (≤160 chars, optional) + `first_focus_outcome` (≤2000 chars, optional) — prefills the first Season draft |
+| 7 | `step/7` | Your starting point | `starting_path` (`explore` \| `template` \| `custom`) |
+| 8 | `step/8` | Completion ("Your next chapter starts here.") | none — the primary action records completion |
 
 Notes on deliberate choices:
 
@@ -81,15 +88,24 @@ Notes on deliberate choices:
   form edits); the picture goes through the existing
   `AvatarUpload`/`updateAvatarAction`/`avatars` bucket pipeline,
   rendered **outside** the step form so HTML forms never nest.
-- **Step 6 never forces a goal.** "Explore" enters the app empty-handed,
+- **Step 6 (first focus) collects, never creates.** Both answers are
+  optional free text stored as `user_onboarding.first_focus_title` /
+  `first_focus_outcome`. They create nothing by themselves; they are
+  read back as prefill when the user later builds a Season
+  (`/app/seasons/new/own?first=1`), where every part stays editable and
+  the review step shows exactly what will be saved before anything is
+  written.
+- **Step 7 never forces a goal.** "Explore" enters the app empty-handed,
   "template" hands over to the Template Library (Stage 06 ships the
-  library itself; the route exists since Stage 04), "custom" is honest
-  that the plan builder arrives in a later stage and lands on Now
-  Playing. All three paths stay reachable from the app afterwards.
-- **Step 7's buttons are real actions**, not links: completion is
+  library itself; the route exists since Stage 04), "custom" now leads
+  straight into the guided first-Season builder (Stage 08). All three
+  paths stay reachable from the app afterwards.
+- **Step 8's buttons are real actions**, not links: completion is
   recorded through the trusted RPC and the destination is chosen from a
-  server-side allowlist (`/app/now`, `/app/templates`), so the action
-  can never become an open redirect.
+  server-side allowlist (`/app/now`, `/app/templates`,
+  `/app/seasons/new/own?first=1` — one entry per starting path, mapped
+  by `startingPathDestinations`), so the action can never become an
+  open redirect.
 
 ## 4. Database changes (migration 0003)
 
@@ -161,6 +177,25 @@ is modified).
   form edits the same fields); onboarding answers on `user_onboarding`
   are available to future stages as plain data — no component couples
   to them.
+
+### 4b. Migration 0006 — the Stage 08 first-run additions
+
+`supabase/migrations/0006_first_run_experience.sql` extends onboarding
+in three ways:
+
+1. `user_onboarding` gains `first_focus_title` (≤160 chars) and
+   `first_focus_outcome` (≤2000 chars), with column grants so the
+   normal step-save path can write them. `completed_at` stays fenced to
+   the completion RPC exactly as before.
+2. `current_step` widens from 1–7 to **1–8**. Existing rows stay valid:
+   a user saved at step 6 (previously starting point) resumes at the
+   new step 6 (first focus) and continues into starting point (7),
+   where their previously saved `starting_path` prefills the answer.
+   Completed users are unaffected — the gate sends them to the app
+   before any step routing happens.
+3. It also adds the transactional Season-creation RPC and the
+   one-Season-per-selection unique index — those are documented in
+   `docs/SEASONS.md` §5 and `docs/decisions/0009-first-run-experience.md`.
 
 ## 6. Routing & authentication integration
 

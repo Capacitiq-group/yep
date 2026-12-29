@@ -130,7 +130,24 @@ paused Season was picked back up ("the hardest kind of progress").
 Completion percentages are never the headline; returning counts as much
 as streaking.
 
-## 10. Data flow
+## 10. The first-run connection (Stage 08)
+
+The planning engine plugs into onboarding at two points:
+
+- **Prefill**: `user_onboarding.first_focus_title` /
+  `first_focus_outcome` (optional, ≤160/≤2000 chars) are read back when
+  the user opens `/app/seasons/new/own?first=1` and prefill the Season
+  draft. They are seeds, never commitments — the draft is fully
+  editable and nothing is created until the review step is confirmed.
+- **Activation**: confirming the review creates the Season, milestones
+  and activities (and converts a template selection, when there is one)
+  in a single transaction (`create_season_with_content`, migration
+  0006), records the `season_created` story event and lands on Now
+  Playing with a `?welcome=` banner. A user with no active Season gets
+  the calm "Nothing in motion yet" empty state instead of any invented
+  progress.
+
+## 11. Data flow
 
 ```
 Server actions (src/server/seasons/actions.ts)
@@ -140,7 +157,7 @@ Services (service.ts · outcomes.ts · changes.ts · reviews.ts · story.ts)
   │ Zod-validated inputs · ownership checked through parent Season
   │ every query also scoped .eq("user_id", …) · RLS is the boundary
   ▼
-PostgreSQL (migration 0005) ──▶ timeline_events ──▶ My Story
+PostgreSQL (migrations 0005 + 0006) ──▶ timeline_events ──▶ My Story
 ```
 
 All mutations revalidate the affected paths (`/app/now`, `/app/seasons`,

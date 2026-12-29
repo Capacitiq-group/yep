@@ -701,6 +701,8 @@ export type Database = {
           planning_frequency: string | null;
           planning_style: string | null;
           reminder_preference: string | null;
+          first_focus_title: string | null;
+          first_focus_outcome: string | null;
           starting_path: string | null;
           completed_at: string | null;
           created_at: string;
@@ -716,6 +718,8 @@ export type Database = {
           planning_frequency?: string | null;
           planning_style?: string | null;
           reminder_preference?: string | null;
+          first_focus_title?: string | null;
+          first_focus_outcome?: string | null;
           starting_path?: string | null;
           completed_at?: string | null;
           created_at?: string;
@@ -731,6 +735,8 @@ export type Database = {
           planning_frequency?: string | null;
           planning_style?: string | null;
           reminder_preference?: string | null;
+          first_focus_title?: string | null;
+          first_focus_outcome?: string | null;
           starting_path?: string | null;
           completed_at?: string | null;
           created_at?: string;
@@ -866,6 +872,10 @@ export type Database = {
       complete_user_onboarding: {
         Args: Record<string, never>;
         Returns: undefined;
+      };
+      create_season_with_content: {
+        Args: { p_season: Json; p_milestones?: Json; p_activities?: Json };
+        Returns: string;
       };
       log_user_activity: {
         Args: { p_event_type: string; p_metadata?: Json };

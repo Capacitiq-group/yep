@@ -10,10 +10,17 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 07 of 20 — Season & Planning Engine, real
-application access & preview authentication.** Yep is now a functional
-personal progress platform, not a shell:
+**Status: Stage 08 of 20 — First-run experience & Season activation.**
+Yep is now a functional personal progress platform, not a shell:
 
+- **The first-time journey is connected (Stage 08).** Onboarding now
+  asks one optional question — "what would you like to work on first?"
+  — and the answer prefills the guided first-Season builder. Every
+  Season passes through a **review-before-confirm** summary, activates
+  in a **single database transaction** (no half-saved plans), and lands
+  on Now Playing with an honest welcome banner. Duplicate Seasons are
+  impossible: server-issued attempt intents, submission-key dedupe and
+  a one-Season-per-template-selection database constraint.
 - **Seasons & the planning engine.** Create Seasons from a template or
   from scratch (`/app/seasons/new`), manage milestones and activities,
   record the four honest completion outcomes (Done, Couldn't, Done
@@ -37,7 +44,7 @@ personal progress platform, not a shell:
   screen; the whole product wears the official brand palette —
   off-white `#EFEFEF`, lemon-lime `#E8FF40`, deep green `#203627`, sky
   blue `#9DC4D5` — gated by a WCAG contrast check
-  (`npm run check:contrast`). The Template Library, the seven-step
+  (`npm run check:contrast`). The Template Library, the eight-step
   onboarding wizard and the Stage 02 account foundation (verified
   email, sign-in, recovery, RLS on every user table) all continue to
   work unchanged.

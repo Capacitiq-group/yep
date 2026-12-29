@@ -140,7 +140,11 @@ export async function createSeasonFromScratchAction(
   if (result.data.deduped) {
     redirect(`/app/seasons/${result.data.seasonId}?welcome=duplicate`);
   }
-  redirect(`/app/seasons/${result.data.seasonId}?welcome=new`);
+  // Stage 08 §5: activation lands on Now Playing, where the new Season
+  // is immediately in motion. `firstRun` (set by the guided first-run
+  // builder) switches the welcome banner to its first-Season copy.
+  const firstRun = asString(formData, "firstRun") === "1";
+  redirect(`/app/now?welcome=${firstRun ? "first-season" : "new-season"}`);
 }
 
 export async function createSeasonFromSelectionAction(
@@ -191,7 +195,11 @@ export async function createSeasonFromSelectionAction(
 
   revalidatePath("/app/seasons");
   revalidatePath("/app/now");
-  redirect(`/app/seasons/${result.data.seasonId}?welcome=${result.data.deduped ? "duplicate" : "template"}`);
+  if (result.data.deduped) {
+    redirect(`/app/seasons/${result.data.seasonId}?welcome=duplicate`);
+  }
+  // Stage 08 §5: activation lands on Now Playing with the Season live.
+  redirect("/app/now?welcome=template-season");
 }
 
 /* ── Season editing & lifecycle (§14, §15) ──────────────────────────── */

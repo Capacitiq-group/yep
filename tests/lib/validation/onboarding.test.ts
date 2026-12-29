@@ -4,8 +4,10 @@ import {
   aboutYouSchema,
   clampOnboardingStep,
   completionDestinations,
+  firstFocusSchema,
   focusAreasSchema,
   joiningReasonsSchema,
+  onboardingLastStep,
   parseOnboardingStep,
   resolveCompletionDestination,
   startingPointSchema,
@@ -147,7 +149,41 @@ describe("onboarding validation", () => {
     });
   });
 
-  describe("startingPointSchema (step 6)", () => {
+  describe("firstFocusSchema (step 6, Stage 08)", () => {
+    it("accepts an entirely skipped step", () => {
+      expect(
+        firstFocusSchema.safeParse({ firstFocusTitle: "", firstFocusOutcome: "" }).success
+      ).toBe(true);
+    });
+
+    it("trims and keeps a real first-focus sketch", () => {
+      const result = firstFocusSchema.safeParse({
+        firstFocusTitle: "  Run a 10k  ",
+        firstFocusOutcome: " Cross a finish line without walking. ",
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.firstFocusTitle).toBe("Run a 10k");
+        expect(result.data.firstFocusOutcome).toBe("Cross a finish line without walking.");
+      }
+    });
+
+    it("accepts the lengths a Season draft would accept (160 / 2000)", () => {
+      expect(
+        firstFocusSchema.safeParse({ firstFocusTitle: "x".repeat(160) }).success
+      ).toBe(true);
+      expect(
+        firstFocusSchema.safeParse({ firstFocusOutcome: "x".repeat(2000) }).success
+      ).toBe(true);
+    });
+
+    it("rejects over-long answers", () => {
+      expect(firstFocusSchema.safeParse({ firstFocusTitle: "x".repeat(161) }).success).toBe(false);
+      expect(firstFocusSchema.safeParse({ firstFocusOutcome: "x".repeat(2001) }).success).toBe(false);
+    });
+  });
+
+  describe("startingPointSchema (step 7)", () => {
     it("accepts each of the three paths", () => {
       for (const startingPath of ["explore", "template", "custom"]) {
         expect(startingPointSchema.safeParse({ startingPath }).success).toBe(
@@ -169,12 +205,14 @@ describe("onboarding validation", () => {
     it("parses valid step strings", () => {
       expect(parseOnboardingStep("3")).toBe(3);
       expect(parseOnboardingStep("7")).toBe(7);
+      expect(parseOnboardingStep("8")).toBe(8);
+      expect(onboardingLastStep).toBe(8);
     });
 
     it("clamps out-of-range and invalid input into range", () => {
       expect(parseOnboardingStep("0")).toBe(1);
       expect(parseOnboardingStep("-4")).toBe(1);
-      expect(parseOnboardingStep("99")).toBe(7);
+      expect(parseOnboardingStep("99")).toBe(8);
       expect(parseOnboardingStep("abc")).toBe(1);
       expect(parseOnboardingStep(undefined)).toBe(1);
       expect(parseOnboardingStep(null)).toBe(1);
@@ -186,19 +224,26 @@ describe("onboarding validation", () => {
     it("clampOnboardingStep matches the same behaviour", () => {
       expect(clampOnboardingStep("5")).toBe(5);
       expect(clampOnboardingStep(0)).toBe(1);
-      expect(clampOnboardingStep(50)).toBe(7);
+      expect(clampOnboardingStep(50)).toBe(8);
     });
   });
 
   describe("completion destinations", () => {
-    it("allowlists exactly the two real destinations", () => {
-      expect([...completionDestinations]).toEqual(["/app/now", "/app/templates"]);
+    it("allowlists exactly the three real destinations", () => {
+      expect([...completionDestinations]).toEqual([
+        "/app/now",
+        "/app/templates",
+        "/app/seasons/new/own?first=1",
+      ]);
     });
 
     it("passes the allowlisted destinations through", () => {
       expect(resolveCompletionDestination("/app/now")).toBe("/app/now");
       expect(resolveCompletionDestination("/app/templates")).toBe(
         "/app/templates"
+      );
+      expect(resolveCompletionDestination("/app/seasons/new/own?first=1")).toBe(
+        "/app/seasons/new/own?first=1"
       );
     });
 

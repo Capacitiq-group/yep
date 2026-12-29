@@ -34,6 +34,8 @@ const UID = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 const SEASON = "33333333-3333-4333-8333-333333333333";
 const SELECTION = "44444444-4444-4444-8444-444444444444";
+/** A selection with NO Season linked yet — used by creation tests. */
+const SELECTION2 = "44444444-4444-4444-8444-444444444445";
 const MILESTONE = "55555555-5555-4555-8555-555555555555";
 const ACTIVITY = "66666666-6666-4666-8666-666666666666";
 const KEY = "77777777-7777-4777-8777-777777777777";
@@ -51,6 +53,7 @@ beforeEach(() => {
 
 function seedBaseline(): FakeClient {
   const client = buildFakeClient({
+    authUserId: UID,
     tables: {
       seasons: [
         {
@@ -207,11 +210,11 @@ describe("isolation", () => {
   });
 });
 
-/* ── Creation: build my own + duplicate prevention ─────────────────── */
+/* ── Creation: build my own + duplicate prevention (Stage 08 RPC) ──── */
 
 describe("createSeasonFromScratch", () => {
   it("creates an active Season with optional milestones and records the story event", async () => {
-    const client = buildFakeClient({ tables: {} });
+    const client = buildFakeClient({ authUserId: UID, tables: {} });
     holder.client = client;
     const result = await createSeasonFromScratch(UID, {
       title: "Build my savings cushion",
@@ -234,13 +237,25 @@ describe("createSeasonFromScratch", () => {
     const milestones = client.tables.season_milestones!;
     expect(milestones).toHaveLength(2);
     expect(milestones.map((m) => m.title)).toEqual(["Open the account", "Automate the transfer"]);
+    expect(milestones.map((m) => m.position)).toEqual([0, 1]);
     const events = client.tables.timeline_events!;
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ event_type: "season_created", user_id: UID });
+    // The whole creation goes through the transactional Stage 08 RPC.
+    expect(client.rpcs).toHaveLength(1);
+    expect(client.rpcs[0].fn).toBe("create_season_with_content");
+    expect(client.rpcs[0].args.p_season).toMatchObject({
+      title: "Build my savings cushion",
+      submission_key: KEY,
+    });
+    expect(client.rpcs[0].args.p_milestones).toEqual([
+      { title: "Open the account" },
+      { title: "Automate the transfer" },
+    ]);
   });
 
   it("supports a simple Season with activities but NO milestone structure", async () => {
-    const client = buildFakeClient({ tables: {} });
+    const client = buildFakeClient({ authUserId: UID, tables: {} });
     holder.client = client;
     const result = await createSeasonFromScratch(UID, {
       title: "Just start running",
@@ -254,10 +269,11 @@ describe("createSeasonFromScratch", () => {
     });
     expect(result.ok).toBe(true);
     expect(client.tables.season_milestones).toBeUndefined();
+    expect(client.rpcs[0].args.p_milestones).toEqual([]);
   });
 
   it("a retried submission (same key) returns the ORIGINAL Season — no duplicates", async () => {
-    const client = buildFakeClient({ tables: {} });
+    const client = buildFakeClient({ authUserId: UID, tables: {} });
     holder.client = client;
     const input = {
       title: "Build my savings cushion",
@@ -280,8 +296,33 @@ describe("createSeasonFromScratch", () => {
     expect(client.tables.seasons).toHaveLength(1);
   });
 
+  it("a failed RPC saves NOTHING — no half-built Season (Stage 08 atomicity)", async () => {
+    const client = buildFakeClient({
+      authUserId: UID,
+      tables: {},
+      failures: { "rpc:create_season_with_content": "relation does not exist" },
+    });
+    holder.client = client;
+    const result = await createSeasonFromScratch(UID, {
+      title: "Broken attempt",
+      description: "",
+      outcome: "",
+      category: "custom" as const,
+      customCategory: "A",
+      startDate: "2026-01-05",
+      targetDate: "",
+      submissionKey: KEY,
+      milestones: ["Would-be milestone"],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/Nothing was saved/);
+    expect(client.tables.seasons).toBeUndefined();
+    expect(client.tables.season_milestones).toBeUndefined();
+    expect(client.tables.timeline_events).toBeUndefined();
+  });
+
   it("a different user's identical submission key creates its own Season", async () => {
-    const client = buildFakeClient({ tables: {} });
+    const client = buildFakeClient({ authUserId: UID, tables: {} });
     holder.client = client;
     await createSeasonFromScratch(UID, {
       title: "First",
@@ -293,6 +334,8 @@ describe("createSeasonFromScratch", () => {
       targetDate: "",
       submissionKey: KEY,
     });
+    // Same client, second call runs as the OTHER JWT identity.
+    client.authUserId = OTHER;
     const result = await createSeasonFromScratch(OTHER, {
       title: "First",
       description: "",
@@ -305,14 +348,16 @@ describe("createSeasonFromScratch", () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.deduped).toBe(false);
+    expect(client.tables.seasons).toHaveLength(2);
+    expect(new Set(client.tables.seasons!.map((s) => s.user_id))).toEqual(new Set([UID, OTHER]));
   });
 });
 
-/* ── Creation from a Stage 06 selection ────────────────────────────── */
+/* ── Creation from a Stage 06 selection ───────────────────────────── */
 
 describe("createSeasonFromSelection", () => {
   const input = {
-    selectionId: SELECTION,
+    selectionId: SELECTION2,
     title: "Driving licence by spring",
     description: "",
     outcome: "Full licence",
@@ -328,9 +373,28 @@ describe("createSeasonFromSelection", () => {
     ],
   };
 
-  it("creates the Season from the user's own selection and converts it via the RPC", async () => {
-    seedBaseline();
-    const client = holder.client!;
+  function seedFreshSelection(): FakeClient {
+    const client = seedBaseline();
+    client.tables.user_template_selections!.push({
+      id: SELECTION2,
+      user_id: UID,
+      template_id: "obtain-my-driving-licence",
+      template_name_snapshot: "Obtain My Driving Licence",
+      plan_name: "Driving licence by spring",
+      desired_outcome: "Full licence",
+      planning_frequency: "weekly",
+      target_date: null,
+      milestones: ["book_lessons", "pass_theory"],
+      activities: ["find_school"],
+      status: "selected",
+      created_at: "2026-01-04T00:00:00Z",
+      updated_at: "2026-01-04T00:00:00Z",
+    });
+    return client;
+  }
+
+  it("creates the Season, its content and the conversion in ONE transactional RPC", async () => {
+    const client = seedFreshSelection();
     const result = await createSeasonFromSelection(UID, input);
 
     expect(result.ok).toBe(true);
@@ -341,8 +405,9 @@ describe("createSeasonFromSelection", () => {
     expect(created).toMatchObject({
       user_id: UID,
       template_id: "obtain-my-driving-licence",
-      template_selection_id: SELECTION,
+      template_selection_id: SELECTION2,
       status: "active",
+      submission_key: KEY2,
     });
     // Milestones from the personalised draft (1 preseeded + 2 created),
     // activities attached by title.
@@ -355,40 +420,69 @@ describe("createSeasonFromSelection", () => {
     );
     expect(linked?.milestone_id).toBe(lessonsMilestone!.id);
     expect(activities.find((a) => a.title === "Read the handbook")?.milestone_id).toBeNull();
-    // The SECURITY DEFINER RPC is the only writer of 'converted'.
+    // The transactional RPC carries the whole payload and the selection.
     expect(client.rpcs).toEqual([
-      { fn: "mark_template_selection_converted", args: { p_selection_id: SELECTION } },
+      {
+        fn: "create_season_with_content",
+        args: {
+          p_season: expect.objectContaining({
+            template_id: "obtain-my-driving-licence",
+            template_selection_id: SELECTION2,
+            submission_key: KEY2,
+          }),
+          p_milestones: [{ title: "Book the lessons" }, { title: "Pass the theory" }],
+          p_activities: [
+            { title: "Find a driving school", milestone: "Book the lessons" },
+            { title: "Read the handbook", milestone: null },
+          ],
+        },
+      },
     ]);
+    // The selection flipped to 'converted' inside the emulated RPC.
+    expect(client.tables.user_template_selections![1].status).toBe("converted");
     // The story event captures template provenance.
     expect(client.tables.timeline_events![0]).toMatchObject({ event_type: "season_created" });
   });
 
   it("never touches another user's selection — even with a known selection id", async () => {
-    seedBaseline();
-    const client = holder.client!;
+    const client = seedFreshSelection();
     const result = await createSeasonFromSelection(OTHER, { ...input, submissionKey: KEY });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/doesn't exist/);
     // Only the two preseeded seasons exist — nothing was created.
     expect(client.tables.seasons).toHaveLength(2);
     expect(client.rpcs).toHaveLength(0);
+    expect(client.tables.user_template_selections![1].status).toBe("selected");
   });
 
   it("a selection already converted resolves to its Season instead of duplicating", async () => {
     const client = seedBaseline();
-    client.tables.seasons![0].template_selection_id = SELECTION;
     client.tables.user_template_selections![0].status = "converted";
-    const result = await createSeasonFromSelection(UID, input);
+    const result = await createSeasonFromSelection(UID, { ...input, selectionId: SELECTION });
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.deduped).toBe(true);
       expect(result.data.seasonId).toBe(SEASON);
     }
     expect(client.tables.seasons).toHaveLength(2); // no duplicate created
+    expect(client.rpcs).toHaveLength(0);
+  });
+
+  it("a selection with a linked season but stale 'selected' status still dedupes", async () => {
+    const client = seedBaseline();
+    // Stage 07 gap artifact: a Season exists but the RPC flip never landed.
+    const result = await createSeasonFromSelection(UID, { ...input, selectionId: SELECTION });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.deduped).toBe(true);
+      expect(result.data.seasonId).toBe(SEASON);
+    }
+    expect(client.tables.seasons).toHaveLength(2);
+    expect(client.rpcs).toHaveLength(0);
   });
 
   it("a retried submission with the same key does NOT create a duplicate Season", async () => {
-    seedBaseline();
+    seedFreshSelection();
     const client = holder.client!;
     const first = await createSeasonFromSelection(UID, input);
     expect(first.ok).toBe(true);
@@ -398,14 +492,28 @@ describe("createSeasonFromSelection", () => {
     expect(client.tables.seasons).toHaveLength(3); // two preseeded + exactly one created
   });
 
+  it("a repeated RPC submission whose key was lost still dedupes on the selection", async () => {
+    // Simulates a form remount (fresh submission key) for the SAME selection:
+    // the emulated RPC returns the Season the selection already has.
+    seedFreshSelection();
+    const client = holder.client!;
+    const first = await createSeasonFromSelection(UID, input);
+    expect(first.ok).toBe(true);
+    const remount = await createSeasonFromSelection(UID, { ...input, submissionKey: "88888888-8888-4888-8888-888888888888" });
+    expect(remount.ok).toBe(true);
+    if (first.ok && remount.ok) expect(remount.data.seasonId).toBe(first.data.seasonId);
+    expect(client.tables.seasons).toHaveLength(3); // still exactly one created
+  });
+
   it("refuses selections whose template is no longer in the catalogue (honest error)", async () => {
-    const client = seedBaseline();
-    client.tables.user_template_selections![0].template_id = "retired-template-slug";
+    const client = seedFreshSelection();
+    client.tables.user_template_selections![1].template_id = "retired-template-slug";
     const result = await createSeasonFromSelection(UID, input);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/no longer/);
     // Still only the two preseeded seasons — nothing was created.
     expect(client.tables.seasons).toHaveLength(2);
+    expect(client.rpcs).toHaveLength(0);
   });
 });
 

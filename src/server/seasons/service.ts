@@ -389,10 +389,63 @@ async function nextPosition(
 }
 
 /**
- * "Build my own" Season creation (§10 Option B). Milestones are
+ * Call the `create_season_with_content` SECURITY DEFINER RPC (migration
+ * 0006): one transaction creates the Season, its milestones and its
+ * activities, and converts the originating template selection. Identity
+ * comes from the JWT inside the RPC — never from a parameter — so the
+ * Season always belongs to the caller. Any constraint violation rolls
+ * back everything; the caller receives an honest error and nothing is
+ * half-saved.
+ */
+async function activateSeasonWithContent(
+  userId: string,
+  payload: {
+    season: {
+      title: string;
+      description: string | null;
+      outcome: string | null;
+      category: SeasonCategoryId;
+      custom_category: string | null;
+      start_date: string;
+      target_date: string | null;
+      template_id: string | null;
+      template_selection_id: string | null;
+      submission_key: string | null;
+    };
+    milestones: Array<{ title: string }>;
+    activities: Array<{ title: string; milestone: string | null }>;
+  }
+): Promise<Result<string, string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_season_with_content", {
+    p_season: payload.season as unknown as Json,
+    p_milestones: payload.milestones as unknown as Json,
+    p_activities: payload.activities as unknown as Json,
+  });
+
+  if (error) {
+    console.error(
+      `[seasons] create_season_with_content failed for ${userId}: ${error.message}`
+    );
+    return err("We couldn't create your Season just now. Nothing was saved — try again in a moment.");
+  }
+
+  const seasonId = typeof data === "string" ? data : null;
+  if (!seasonId) {
+    console.error(`[seasons] create_season_with_content returned no season id for ${userId}`);
+    return err("We couldn't create your Season just now. Nothing was saved — try again in a moment.");
+  }
+  return ok(seasonId);
+}
+
+/**
+ * "Build my own" Season creation (§10 Option B, Stage 08 activation).
+ * The whole Season — row, milestones and activities — is created by the
+ * `create_season_with_content` SECURITY DEFINER RPC in ONE transaction:
+ * partial failure is impossible, and a repeated submission (same key)
+ * returns the original Season instead of duplicating it. Milestones are
  * optional — a simple Season with activities and no formal milestone
- * structure is fully supported. Duplicate submissions (refresh, retry)
- * return the original Season via the submission key.
+ * structure is fully supported.
  */
 export async function createSeasonFromScratch(
   userId: string,
@@ -401,11 +454,8 @@ export async function createSeasonFromScratch(
   const existing = await findSeasonBySubmissionKey(userId, input.submissionKey);
   if (existing) return ok({ seasonId: existing, deduped: true });
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("seasons")
-    .insert({
-      user_id: userId,
+  const seasonId = await activateSeasonWithContent(userId, {
+    season: {
       title: input.title,
       description: blankOrNull(input.description),
       outcome: blankOrNull(input.outcome),
@@ -413,56 +463,31 @@ export async function createSeasonFromScratch(
       custom_category: input.category === "custom" ? blankOrNull(input.customCategory) : null,
       start_date: input.startDate,
       target_date: blankOrNull(input.targetDate),
-      status: "active" as SeasonStatus,
+      template_id: null,
+      template_selection_id: null,
       submission_key: input.submissionKey || null,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    console.error(`[seasons] createSeasonFromScratch failed: ${error.message}`);
-    if (error.code === "23505") {
-      // Lost a race against the same submission key — fetch the winner.
-      const raceWinner = await findSeasonBySubmissionKey(userId, input.submissionKey);
-      if (raceWinner) return ok({ seasonId: raceWinner, deduped: true });
-    }
-    return err("We couldn't create your Season just now. Try again in a moment.");
-  }
-
-  const seasonId = (data as { id: string }).id;
-
-  // Milestones are optional; they start active.
-  const milestoneTitles = input.milestones ?? [];
-  if (milestoneTitles.length > 0) {
-    const { error: milestoneError } = await supabase.from("season_milestones").insert(
-      milestoneTitles.map((title, index) => ({
-        season_id: seasonId,
-        user_id: userId,
-        title,
-        position: index,
-      }))
-    );
-    if (milestoneError) {
-      console.error(`[seasons] milestone insert failed: ${milestoneError.message}`);
-    }
-  }
+    },
+    milestones: (input.milestones ?? []).map((title) => ({ title })),
+    activities: [],
+  });
+  if (!seasonId.ok) return seasonId;
 
   await recordTimelineEvent(userId, "season_created", {
-    seasonId,
+    seasonId: seasonId.data,
     metadata: { season_title: input.title, created_via: "build_own" },
   });
 
-  return ok({ seasonId, deduped: false });
+  return ok({ seasonId: seasonId.data, deduped: false });
 }
 
 /**
  * Template → Season creation (§11). The Stage 06 selection row carries
  * the personalised snapshot (name, outcome, dates, kept ids); this
- * service expands it against the version-controlled catalogue into real
- * milestones and activities. The shared template is NEVER modified —
- * every written row is the user's own. The selection is flipped to
- * 'converted' through the SECURITY DEFINER RPC (the only writer of that
- * status), and the whole flow is idempotent per submission key.
+ * service expands it into real milestones and activities through the
+ * SAME transactional RPC as "build my own". The shared template is
+ * NEVER modified — every written row is the user's own — and the
+ * selection is flipped to 'converted' inside the same transaction, so
+ * the one-selection-one-Season guarantee can never be broken mid-flow.
  */
 export async function createSeasonFromSelection(
   userId: string,
@@ -512,12 +537,22 @@ export async function createSeasonFromSelection(
   // (validateSelectionBelongsToTemplate in Stage 06), so titles here
   // are user-authored copy, not catalogue references.
 
-  // Create the Season shell first; its provenance points at the template
-  // AND the selection snapshot.
-  const { data: seasonData, error: seasonError } = await supabase
+  // Guard against the pre-0006 gap where a failed conversion left a
+  // season linked to a still-'selected' row: any Season already linked
+  // to this selection IS the converted result, whatever the status says.
+  const { data: linkedRow } = await supabase
     .from("seasons")
-    .insert({
-      user_id: userId,
+    .select("id")
+    .eq("user_id", userId)
+    .eq("template_selection_id", selection.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const linkedSeasonId = (linkedRow as { id: string } | null)?.id;
+  if (linkedSeasonId) return ok({ seasonId: linkedSeasonId, deduped: true });
+
+  const seasonId = await activateSeasonWithContent(userId, {
+    season: {
       title: input.title,
       description: blankOrNull(input.description),
       outcome: blankOrNull(input.outcome),
@@ -525,81 +560,22 @@ export async function createSeasonFromSelection(
       custom_category: input.category === "custom" ? blankOrNull(input.customCategory) : null,
       start_date: input.startDate,
       target_date: blankOrNull(input.targetDate),
-      status: "active" as SeasonStatus,
       template_id: template.slug,
       template_selection_id: selection.id,
       submission_key: input.submissionKey || null,
-    })
-    .select("id")
-    .single();
-
-  if (seasonError) {
-    console.error(`[seasons] createSeasonFromSelection failed: ${seasonError.message}`);
-    if (seasonError.code === "23505") {
-      const raceWinner = await findSeasonBySubmissionKey(userId, input.submissionKey);
-      if (raceWinner) return ok({ seasonId: raceWinner, deduped: true });
-    }
-    return err("We couldn't create your Season just now. Try again in a moment.");
-  }
-
-  const seasonId = (seasonData as { id: string }).id;
-
-  // Milestones: the draft form submits the titles the user kept and
-  // personalised (already resolved from the catalogue by
-  // getSelectionForCreation). Each becomes a real milestone row.
-  const insertedMilestones = new Map<string, string>(); // title → row id
-  if (input.milestones.length > 0) {
-    const { data: inserted, error: milestoneError } = await supabase
-      .from("season_milestones")
-      .insert(
-        input.milestones.map((title, index) => ({
-          season_id: seasonId,
-          user_id: userId,
-          title,
-          position: index,
-        }))
-      )
-      .select("id, title");
-    if (milestoneError) {
-      console.error(`[seasons] milestone insert failed: ${milestoneError.message}`);
-    } else {
-      // Map by title so activities can attach (titles are unique in the
-      // draft form; duplicates within the draft collapse harmlessly).
-      for (const row of (inserted ?? []) as Array<{ id: string; title: string }>) {
-        if (!insertedMilestones.has(row.title)) {
-          insertedMilestones.set(row.title, row.id);
-        }
-      }
-    }
-  }
-
-  // Activities: attach to the matching milestone row, or stand alone.
-  if (input.activities.length > 0) {
-    const { error: activityError } = await supabase.from("season_activities").insert(
-      input.activities.map((activity, index) => ({
-        season_id: seasonId,
-        milestone_id: insertedMilestones.get(activity.milestone) ?? null,
-        user_id: userId,
-        title: activity.title,
-        position: index,
-      }))
-    );
-    if (activityError) {
-      console.error(`[seasons] activity insert failed: ${activityError.message}`);
-    }
-  }
-
-  // Mark the Stage 06 selection converted — the SECURITY DEFINER RPC is
-  // the only writer of that status (JWT identity, ownership enforced).
-  const { error: convertError } = await supabase.rpc("mark_template_selection_converted", {
-    p_selection_id: selection.id,
+    },
+    milestones: input.milestones.map((title) => ({ title })),
+    activities: input.activities.map((activity) => ({
+      title: activity.title,
+      // The milestone reference is resolved to the milestone ROW inside
+      // the RPC (by title, first in order wins); empty = standalone.
+      milestone: activity.milestone || null,
+    })),
   });
-  if (convertError) {
-    console.error(`[seasons] mark converted failed: ${convertError.message}`);
-  }
+  if (!seasonId.ok) return seasonId;
 
   await recordTimelineEvent(userId, "season_created", {
-    seasonId,
+    seasonId: seasonId.data,
     metadata: {
       season_title: input.title,
       created_via: "template",
@@ -608,7 +584,7 @@ export async function createSeasonFromSelection(
     },
   });
 
-  return ok({ seasonId, deduped: false });
+  return ok({ seasonId: seasonId.data, deduped: false });
 }
 
 /* ── Editing & lifecycle (§14, §15) ─────────────────────────────────── */

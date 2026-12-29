@@ -16,11 +16,19 @@ import { z } from "zod";
 
 import { displayNameSchema } from "@/lib/validation/auth";
 
-/* ── Reference values (mirrored by migration 0003 check constraints) ── */
+/* ── Reference values (mirrored by migrations 0003 + 0006 check constraints) ── */
 
-export const onboardingStepCount = 7;
+export const onboardingStepCount = 8;
 export const onboardingFirstStep = 1;
 export const onboardingLastStep = onboardingStepCount;
+
+/** The step that collects the optional first-focus sketch (Stage 08). */
+export const onboardingFirstFocusStep = 6;
+/** The starting-point step, moved to 7 when the first-focus step joined. */
+export const onboardingStartingPointStep = 7;
+/** Length limits shared with the Season draft (a first-focus sketch can flow straight into a Season). */
+export const firstFocusTitleMaxLength = 160;
+export const firstFocusOutcomeMaxLength = 2000;
 
 export const occupationStatusValues = [
   "student",
@@ -151,17 +159,56 @@ export const workStyleSchema = z.object({
   reminderPreference: z.enum(reminderPreferenceValues).optional(),
 });
 
-/** Step 6 — Starting point. */
+/**
+ * Step 6 (Stage 08) — Your first focus. Both answers are optional and
+ * exist only to prefill the first Season draft; skipping either starts
+ * from a blank slate. Limits match the Season schemas so the sketch
+ * can flow into a real Season without trimming.
+ */
+export const firstFocusSchema = z.object({
+  firstFocusTitle: z
+    .string()
+    .trim()
+    .max(
+      firstFocusTitleMaxLength,
+      "Keep it under 160 characters — a direction, not a paragraph."
+    )
+    .optional()
+    .or(z.literal("")),
+  firstFocusOutcome: z
+    .string()
+    .trim()
+    .max(
+      firstFocusOutcomeMaxLength,
+      "Keep it under 2000 characters."
+    )
+    .optional()
+    .or(z.literal("")),
+});
+
+/** Step 7 — Starting point. */
 export const startingPointSchema = z.object({
   startingPath: z.enum(startingPathValues),
 });
 
 /**
  * Destinations the completion action may redirect to. Restricted to
- * the two real post-onboarding homes so the action can never become
- * an open redirect.
+ * real post-onboarding homes so the action can never become an open
+ * redirect. `custom` now leads straight into the guided first-Season
+ * builder (Stage 08).
  */
-export const completionDestinations = ["/app/now", "/app/templates"] as const;
+export const completionDestinations = [
+  "/app/now",
+  "/app/templates",
+  "/app/seasons/new/own?first=1",
+] as const;
+
+/** The completion destination for each starting path (server-side only). */
+export const startingPathDestinations: Record<StartingPath, string> = {
+  explore: "/app/now",
+  template: "/app/templates",
+  custom: "/app/seasons/new/own?first=1",
+};
 
 export function resolveCompletionDestination(value: unknown): string {
   const candidate =
@@ -177,6 +224,7 @@ export type AboutYouInput = z.infer<typeof aboutYouSchema>;
 export type FocusAreasInput = z.infer<typeof focusAreasSchema>;
 export type JoiningReasonsInput = z.infer<typeof joiningReasonsSchema>;
 export type WorkStyleInput = z.infer<typeof workStyleSchema>;
+export type FirstFocusInput = z.infer<typeof firstFocusSchema>;
 export type StartingPointInput = z.infer<typeof startingPointSchema>;
 
 /**
@@ -193,5 +241,7 @@ export interface OnboardingAnswers {
   planningFrequency?: PlanningFrequency | null;
   planningStyle?: PlanningStyle | null;
   reminderPreference?: ReminderPreference | null;
+  firstFocusTitle?: string | null;
+  firstFocusOutcome?: string | null;
   startingPath?: StartingPath | null;
 }

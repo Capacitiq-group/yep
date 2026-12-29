@@ -49,8 +49,8 @@ else.
 | `src/lib/utils/` | Small helpers (`cn`). |
 | `src/server/` | Server-side business logic (see `src/server/README.md`): `auth/` session, actions, profile services and the preview actions; `onboarding/` wizard state and completion; `templates/` favourites + selections; `seasons/` the Stage 07 planning engine — service, outcomes, changes, reviews, now-playing, story, actions and date helpers. |
 | `src/types/` | Cross-cutting shared types (`Result`, helpers). |
-| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets, onboarding, template library, season & planning engine). |
-| `supabase/tests/` | Executable migration/RLS verification harness (sections A–K, one per security claim area). |
+| `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets, onboarding, template library, season & planning engine, first-run experience). |
+| `supabase/tests/` | Executable migration/RLS verification harness (sections A–N, one per security claim area). |
 | `tests/` | Vitest unit tests (lib, server, features, ui) + shared stubs. |
 | `scripts/check-contrast.mjs` | Palette contrast gate (`npm run check:contrast`): WCAG ratios for every rendered foreground/background pair, plus banned-colour guardrails. |
 | `docs/` | Architecture, onboarding, product rules, decision records, Supabase setup. |
@@ -67,6 +67,7 @@ intentionally avoided.
 | 2 | Template Library — **shipped in Stage 06** | `src/features/templates` + `src/app/(application)/app/templates` + `src/server/templates` + migration 0004 |
 | 3 | Goal Understanding & Plan Building | `src/features/planning` + `src/lib/ai` (DeepSeek) |
 | 4 | Seasons & Milestones — **shipped in Stage 07** | `src/features/seasons` + `src/server/seasons` + migration 0005 |
+| 5 | First-run experience — **shipped in Stage 08** | onboarding step 6 + `/app/seasons/new/own?first=1` prefill + `create_season_with_content()` RPC + `/app/now?welcome=` banner; migration 0006 + `src/lib/first-run.ts` |
 | 5 | Now Playing / Today's Scene — **shipped in Stage 07** | `src/features/today` + `src/app/(application)/app/now` |
 | 6 | Progress Recording — **shipped in Stage 07** (outcome records) | `src/server/seasons/outcomes.ts` |
 | 7 | Detour — **shipped in Stage 07** | `src/features/seasons/components/activity-card.tsx` |
@@ -128,7 +129,7 @@ intentionally avoided.
 - **Activity log:** coarse, append-only, identity stamped by the
   database function from the JWT — never from client input.
 
-## 6. Data model (Stage 02 + Stage 05 + Stage 06)
+## 6. Data model (Stage 02 + Stage 05–08)
 
 `supabase/migrations/0001_user_foundation.sql` establishes:
 
@@ -156,6 +157,15 @@ ADR-0006):
 | --- | --- | --- |
 | `template_favourites` | one row per (user, template) (FK cascade) | select/insert/delete **own rows** |
 | `user_template_selections` | personalised copies of templates (FK cascade) | select/insert **own rows**; status transitions go through the Stage 07 `mark_template_selection_converted()` RPC — no client update grant exists |
+
+`supabase/migrations/0006_first_run_experience.sql` adds the Stage 08
+first-run layer: `user_onboarding.first_focus_title`/`_outcome` and the
+1–8 step range; the `create_season_with_content()` SECURITY DEFINER RPC
+(atomic Season + milestones + activities + selection conversion, JWT
+identity, duplicate-safe); the `seasons_one_conversion_per_selection_idx`
+partial unique index (one Season per template selection, enforced by the
+database); and a release-not-delete repair for any Stage 07 duplicate
+selection links.
 
 `supabase/migrations/0005_season_planning_engine.sql` adds the Stage 07
 planning engine:
@@ -242,7 +252,7 @@ distinguishable; inactivity never erases records.
   vendor clients (missing-config + happy paths with mocked `fetch`),
   signature verification, shared utils, validation schemas, safe
   redirects, auth error mapping. Run with `npm test`.
-- Database tests (`npm run db:test`) apply migrations to a real
+- Database tests (`npm run db:test`) apply migrations 0001–0006 to a real
   PostgreSQL (local via the Supabase stub, or remote against a project)
   and assert schema, triggers, RLS, grants and cascades.
 - `npm run typecheck`, `npm run lint`, `npm run build` gate every

@@ -29,7 +29,12 @@ export interface OnboardingStepMeta {
   lead: string;
 }
 
-/** The seven steps, in order. Ids match `current_step` in the database. */
+/**
+ * The eight steps, in order. Ids match `current_step` in the database.
+ * Step 6 (Stage 08) collects the optional first-focus sketch that
+ * prefills the first Season draft; starting point and completion moved
+ * to 7 and 8 accordingly.
+ */
 export const onboardingSteps: OnboardingStepMeta[] = [
   {
     id: 1,
@@ -63,12 +68,18 @@ export const onboardingSteps: OnboardingStepMeta[] = [
   },
   {
     id: 6,
+    label: "First focus",
+    heading: "What would you like to work on first?",
+    lead: "One thing is plenty. Say what's on your mind and it becomes the starting point for your first Season — or skip it and start from a blank slate. Either way is fine.",
+  },
+  {
+    id: 7,
     label: "Starting point",
     heading: "What would you like to start with?",
     lead: "There is no perfect way to begin. Pick what feels right today — every path stays open later.",
   },
   {
-    id: 7,
+    id: 8,
     label: "All set",
     heading: "Your next chapter starts here.",
     lead: "There's no perfect way to make progress. Start where you are, adjust when you need to, and keep moving in a direction that matters to you.",
@@ -257,7 +268,13 @@ export const reminderPreferenceOptions: Array<{
 export const reminderPermissionNote =
   "Yep never asks for device permissions during onboarding. Notifications are only requested if you switch a reminder feature on yourself.";
 
-/* ── Step 6 — Starting point ────────────────────────────────────────── */
+/* ── Step 6 (Stage 08) — Your first focus ───────────────────────── */
+
+/** Reassurance shown under the two optional first-focus fields. */
+export const firstFocusReassurance =
+  "Both answers are optional, nothing is a commitment, and your first Season stays fully editable once it exists.";
+
+/* ── Step 7 — Starting point ────────────────────────────────────── */
 
 export const startingPathOptions: Array<{
   value: StartingPath;
@@ -277,7 +294,7 @@ export const startingPathOptions: Array<{
   {
     value: "custom",
     label: "Build something of my own",
-    description: "Start shaping a plan that fits your life. You'll land on Now Playing — the full plan builder arrives in a later stage.",
+    description: "Start shaping a plan that fits your life — your first-focus sketch comes along as a starting draft.",
   },
 ];
 
@@ -288,5 +305,5 @@ export const startingPathFollowUp: Record<StartingPath, string> = {
   template:
     "The Template Library is ready whenever you are — every template is a starting point, not an assignment.",
   custom:
-    "Now Playing is your home base. Manual plan building arrives in a later stage — the Template Library already has ready-made starting points today.",
+    "Your first Season is waiting to be shaped. Everything you said about your first focus is already drafted — change anything and start it when it feels right.",
 };

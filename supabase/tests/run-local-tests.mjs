@@ -741,12 +741,19 @@ async function runSuite(ctx) {
     "A inserts an onboarding row for their own step"
   );
 
+  // Stage 08 widened the wizard to eight steps: 8 is valid, 9 is not.
+  await expectOk(
+    admin,
+    `update public.user_onboarding set current_step = 8 where user_id = $1`,
+    [userA],
+    "current_step 8 accepted (Stage 08 eight-step wizard)"
+  );
   await expectError(
     admin,
-    `insert into public.user_onboarding (user_id, current_step) values ($1, 8)`,
+    `update public.user_onboarding set current_step = 9 where user_id = $1`,
     [userA],
     "23514",
-    "current_step beyond 7 rejected"
+    "current_step beyond 8 rejected"
   );
   await expectError(
     admin,
@@ -768,6 +775,36 @@ async function runSuite(ctx) {
     [userA],
     "23514",
     "over-long joining note rejected"
+  );
+
+  // Stage 08 first-focus columns: optional, with upstream-mirrored limits.
+  await expectOk(
+    admin,
+    `update public.user_onboarding
+       set first_focus_title = 'Run a 10k', first_focus_outcome = 'Cross a finish line'
+     where user_id = $1`,
+    [userA],
+    "first focus answers saved (Stage 08)"
+  );
+  await expectError(
+    admin,
+    `update public.user_onboarding set first_focus_title = repeat('x', 161) where user_id = $1`,
+    [userA],
+    "23514",
+    "over-long first focus title rejected"
+  );
+  await expectError(
+    admin,
+    `update public.user_onboarding set first_focus_outcome = repeat('x', 2001) where user_id = $1`,
+    [userA],
+    "23514",
+    "over-long first focus outcome rejected"
+  );
+  await expectOk(
+    ctx.asA,
+    `update public.user_onboarding set first_focus_title = ' cleared ' where user_id = $1`,
+    [userA],
+    "owner can write the new first-focus columns (column grant)"
   );
 
   await expectError(
@@ -1303,6 +1340,204 @@ async function runSuite(ctx) {
     [strangerAuth, subKey],
     "the same key under a DIFFERENT user is fine (per-user dedupe)"
   );
+
+  // ── N. Season activation (Stage 08) ─────────────────────────────
+  section(
+    "N. Season activation — create_season_with_content is atomic, idempotent and ownership-safe"
+  );
+
+  const stage08Selection = await expectOk(
+    ctx.asA,
+    `insert into public.user_template_selections (user_id, template_id, template_name_snapshot, plan_name, milestones, activities)
+     values ($1, 'obtain-my-driving-licence', 'Obtain My Driving Licence', 'First-run selection', array['book_lessons'], array['find_school'])
+     returning id`,
+    [userA],
+    "A saves a fresh selection for the activation RPC"
+  ).then((result) => (result ? result.rows[0].id : null));
+
+  const rpcKey = crypto.randomUUID();
+  const rpcSeasonPayload = {
+    title: "My first Season",
+    description: "",
+    outcome: "Keep moving",
+    category: "personal_development",
+    custom_category: "",
+    start_date: "2026-01-05",
+    target_date: "",
+    submission_key: rpcKey,
+    template_id: "obtain-my-driving-licence",
+    template_selection_id: stage08Selection ?? "",
+  };
+  const rpcMilestones = [
+    { title: "Book the lessons" },
+    { title: "Pass the theory" },
+  ];
+  const rpcActivities = [
+    { title: "Find a driving school", milestone: "Book the lessons" },
+    { title: "Read the handbook", milestone: "" },
+  ];
+
+  const rpcSeasonId = await expectOk(
+    ctx.asA,
+    `select public.create_season_with_content($1::jsonb, $2::jsonb, $3::jsonb) as id`,
+    [JSON.stringify(rpcSeasonPayload), JSON.stringify(rpcMilestones), JSON.stringify(rpcActivities)],
+    "the RPC creates the Season with milestones and activities"
+  ).then((result) => (result ? result.rows[0].id : null));
+
+  if (rpcSeasonId) {
+    const created = await expectRows(
+      admin,
+      `select status, user_id, template_selection_id, submission_key from public.seasons where id = $1`,
+      [rpcSeasonId],
+      1,
+      "the activated Season is readable"
+    );
+    if (created) {
+      const row = created.rows[0];
+      if (row.status === "active") pass("the Season is created ACTIVE");
+      else fail("the Season is created ACTIVE", `status = ${row.status}`);
+      if (row.user_id === userA) pass("the Season belongs to the JWT caller");
+      else fail("the Season belongs to the JWT caller", `user_id = ${row.user_id}`);
+      if (row.template_selection_id === stage08Selection) pass("provenance links the selection");
+      else fail("provenance links the selection", JSON.stringify(row));
+    }
+
+    await expectRows(
+      admin,
+      `select 1 from public.season_milestones where season_id = $1`,
+      [rpcSeasonId],
+      2,
+      "both milestones were created in the same transaction"
+    );
+    const activityRows = await expectRows(
+      admin,
+      `select a.title, m.title as milestone from public.season_activities a
+       left join public.season_milestones m on m.id = a.milestone_id
+       where a.season_id = $1 order by a.position`,
+      [rpcSeasonId],
+      2,
+      "both activities were created in the same transaction"
+    );
+    if (activityRows) {
+      const linked = activityRows.rows.find((r) => r.title === "Find a driving school");
+      const standalone = activityRows.rows.find((r) => r.title === "Read the handbook");
+      if (linked && linked.milestone === "Book the lessons") {
+        pass("activity attached to the matching milestone by title");
+      } else {
+        fail("activity attached to the matching milestone by title", JSON.stringify(activityRows.rows));
+      }
+      if (standalone && standalone.milestone === null) {
+        pass("activity with no milestone reference stands alone");
+      } else {
+        fail("activity with no milestone reference stands alone", JSON.stringify(activityRows.rows));
+      }
+    }
+
+    const flippedSelection = stage08Selection
+      ? await expectRows(
+          admin,
+          `select status from public.user_template_selections where id = $1`,
+          [stage08Selection],
+          1,
+          "selection readable after activation"
+        )
+      : null;
+    if (flippedSelection && flippedSelection.rows[0].status === "converted") {
+      pass("the selection flipped to 'converted' inside the same transaction");
+    } else {
+      fail("the selection flipped to 'converted'", JSON.stringify(flippedSelection?.rows[0]));
+    }
+
+    // Idempotency: a repeat submission with the SAME payload returns the
+    // original Season and creates nothing new.
+    const retryId = await expectOk(
+      ctx.asA,
+      `select public.create_season_with_content($1::jsonb, $2::jsonb, $3::jsonb) as id`,
+      [JSON.stringify(rpcSeasonPayload), JSON.stringify(rpcMilestones), JSON.stringify(rpcActivities)],
+      "a repeated submission returns the original Season"
+    ).then((result) => (result ? result.rows[0].id : null));
+    if (retryId) {
+      if (retryId === rpcSeasonId) pass("retry resolves to the SAME Season id (no duplicate)");
+      else fail("retry resolves to the SAME Season id", `got ${retryId}`);
+    }
+    await expectRows(
+      admin,
+      `select 1 from public.seasons where submission_key = $1`,
+      [rpcKey],
+      1,
+      "exactly one Season exists for the repeated submission"
+    );
+    await expectRows(
+      admin,
+      `select 1 from public.season_milestones where season_id = $1`,
+      [rpcSeasonId],
+      2,
+      "retry created no duplicate milestones"
+    );
+  }
+
+  // Ownership: a foreign selection id is refused before anything is written.
+  if (foreignSelection) {
+    await expectError(
+      ctx.asA,
+      `select public.create_season_with_content($1::jsonb)`,
+      [JSON.stringify({ ...rpcSeasonPayload, submission_key: crypto.randomUUID(), template_selection_id: foreignSelection.rows[0].id })],
+      "P0002",
+      "the RPC refuses a foreign selection (P0002)"
+    );
+  }
+
+  // No JWT → refused by the function itself.
+  const rpcUnbound = await connectAsRole(ctx.connectionStringConfig ?? localBase, "authenticated");
+  await expectError(
+    rpcUnbound,
+    `select public.create_season_with_content($1::jsonb)`,
+    [JSON.stringify(rpcSeasonPayload)],
+    "42501",
+    "activation RPC refuses to run without a session identity (JWT required)"
+  );
+  await rpcUnbound.end();
+
+  // Atomicity: a payload that violates a migration-0005 constraint rolls
+  // back EVERYTHING — no Season, no milestones, no selection conversion.
+  const atomicKey = crypto.randomUUID();
+  await expectError(
+    ctx.asA,
+    `select public.create_season_with_content($1::jsonb, $2::jsonb)`,
+    [
+      JSON.stringify({ ...rpcSeasonPayload, submission_key: atomicKey, template_selection_id: "" }),
+      JSON.stringify([{ title: "x".repeat(201) }]),
+    ],
+    "23514",
+    "a milestone over 200 characters fails the whole transaction"
+  );
+  await expectRows(
+    admin,
+    `select 1 from public.seasons where submission_key = $1`,
+    [atomicKey],
+    0,
+    "the rolled-back attempt left NO Season row (atomic)"
+  );
+  await expectRows(
+    admin,
+    `select 1 from public.season_milestones where title = repeat('x', 201)`,
+    [],
+    0,
+    "the rolled-back attempt left NO milestone row"
+  );
+
+
+  // The partial unique index makes one-Season-per-selection absolute.
+  if (stage08Selection) {
+    await expectError(
+      admin,
+      `insert into public.seasons (user_id, title, category, start_date, template_selection_id)
+       values ($1, 'Second Season from same selection', 'personal_development', current_date, $2)`,
+      [userA, stage08Selection],
+      "23505",
+      "a second Season from the same selection is rejected (unique index)"
+    );
+  }
 
   // Season deletion keeps the Timeline of Proof (season_id → NULL).
   await expectOk(

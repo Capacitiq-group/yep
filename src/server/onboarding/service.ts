@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   aboutYouSchema,
   clampOnboardingStep,
+  firstFocusSchema,
   focusAreasSchema,
   joiningReasonsSchema,
   startingPointSchema,
@@ -35,6 +36,8 @@ export interface OnboardingRow {
   planning_frequency: string | null;
   planning_style: string | null;
   reminder_preference: string | null;
+  first_focus_title: string | null;
+  first_focus_outcome: string | null;
   starting_path: string | null;
   completed_at: string | null;
   created_at: string;
@@ -44,7 +47,7 @@ export interface OnboardingRow {
 export interface OnboardingStatus {
   /** `user_profiles.onboarding_completed` — the gate field. */
   completed: boolean;
-  /** Persisted step pointer, clamped to 1–7. */
+  /** Persisted step pointer, clamped to 1–8. */
   currentStep: number;
 }
 
@@ -251,6 +254,12 @@ export function onboardingAnswersToColumns(
   if ("startingPath" in answers) {
     columns.starting_path = answers.startingPath ?? null;
   }
+  if ("firstFocusTitle" in answers) {
+    columns.first_focus_title = answers.firstFocusTitle ?? null;
+  }
+  if ("firstFocusOutcome" in answers) {
+    columns.first_focus_outcome = answers.firstFocusOutcome ?? null;
+  }
 
   return columns;
 }
@@ -308,6 +317,21 @@ export function validateStepAnswers(
       };
     }
     case 6: {
+      const parsed = firstFocusSchema.safeParse(payload);
+      if (!parsed.success) return { ok: false, error: "Check your first focus." };
+      return {
+        ok: true,
+        answers: {
+          firstFocusTitle: parsed.data.firstFocusTitle
+            ? parsed.data.firstFocusTitle
+            : null,
+          firstFocusOutcome: parsed.data.firstFocusOutcome
+            ? parsed.data.firstFocusOutcome
+            : null,
+        },
+      };
+    }
+    case 7: {
       const parsed = startingPointSchema.safeParse(payload);
       if (!parsed.success) {
         return { ok: false, error: "Choose a starting point to continue." };
@@ -315,7 +339,7 @@ export function validateStepAnswers(
       return { ok: true, answers: { startingPath: parsed.data.startingPath } };
     }
     default:
-      // Steps 1 and 7 collect no answers; nothing to persist here.
+      // Steps 1 and 8 collect no answers; nothing to persist here.
       return { ok: true, answers: {} };
   }
 }

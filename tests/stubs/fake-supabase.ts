@@ -35,12 +35,14 @@ export interface RpcCall {
 
 interface FakeClientOptions {
   tables: Record<string, Row[]>;
-  /** Injected failure for the operation, keyed "op:table" (insert:seasons). */
+  /** Injected failure for the operation, keyed "op:table" (insert:seasons) or "rpc:fn". */
   failures?: Record<string, string>;
   writes?: WriteLogEntry[];
   rpcs?: RpcCall[];
   /** Sequence returned for `.select().single()` inserts (ids). */
   insertIds?: string[];
+  /** The JWT identity the emulated auth.uid() RPCs run as. */
+  authUserId?: string | null;
 }
 
 /** Resolve a column reference, including PostgREST `col->>key`. */
@@ -62,8 +64,119 @@ function compareDates(a: unknown, b: unknown): number {
   return av < bv ? -1 : av > bv ? 1 : 0;
 }
 
-export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [], insertIds }: FakeClientOptions) {
+export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [], insertIds, authUserId = null }: FakeClientOptions) {
   let insertCounter = 0;
+  let rpcCounter = 0;
+  // Live identity holder: tests may switch the emulated JWT subject
+  // between calls (client.authUserId = OTHER).
+  const identity = { userId: authUserId as string | null };
+
+  /**
+   * Emulate the migration-0006 `create_season_with_content` SECURITY
+   * DEFINER RPC: one "transaction" that inserts the Season, its
+   * milestones and its activities, flips the selection to 'converted'
+   * and dedupes repeats (same submission key / already-linked selection)
+   * to the original Season id. Mirrors the SQL contract so the REAL
+   * service code can be tested end-to-end; live SQL behaviour is
+   * asserted by supabase/tests/run-local-tests.mjs section N.
+   */
+  function emulateCreateSeasonWithContent(args: Record<string, unknown>) {
+    const failure = failures["rpc:create_season_with_content"];
+    if (failure) return { data: null, error: { message: failure, code: "P0001" }, count: null };
+    const caller = identity.userId;
+    if (!caller) {
+      return {
+        data: null,
+        error: { message: "create_season_with_content requires an authenticated user", code: "42501" },
+        count: null,
+      };
+    }
+
+    const season = (args.p_season ?? {}) as Row;
+    const milestones = Array.isArray(args.p_milestones) ? (args.p_milestones as Row[]) : [];
+    const activities = Array.isArray(args.p_activities) ? (args.p_activities as Row[]) : [];
+
+    const selectionId = String(season.template_selection_id ?? "") || null;
+    const submissionKey = String(season.submission_key ?? "") || null;
+
+    // One Season per selection, ever.
+    if (selectionId) {
+      const existing = (tables.seasons ?? []).find(
+        (row) => row.user_id === caller && row.template_selection_id === selectionId
+      );
+      if (existing) return { data: existing.id as string, error: null, count: null };
+    }
+
+    // One Season per (user, submission key).
+    if (submissionKey) {
+      const existing = (tables.seasons ?? []).find(
+        (row) => row.user_id === caller && row.submission_key === submissionKey
+      );
+      if (existing) return { data: existing.id as string, error: null, count: null };
+    }
+
+    const seasonId = `row-seasons-rpc-${rpcCounter + 1}`;
+    rpcCounter += 1;
+    const seasonRow: Row = {
+      status: "active",
+      created_at: "2026-12-28T00:00:00.000Z",
+      updated_at: "2026-12-28T00:00:00.000Z",
+      ...season,
+      user_id: caller,
+      id: seasonId,
+    };
+    tables.seasons = [...(tables.seasons ?? []), seasonRow];
+
+    const insertedMilestoneIds = new Map<string, string>();
+    milestones.forEach((milestone, index) => {
+      const id = `row-milestones-rpc-${rpcCounter}-${index}`;
+      const title = String(milestone.title ?? "");
+      if (!insertedMilestoneIds.has(title)) insertedMilestoneIds.set(title, id);
+      tables.season_milestones = [
+        ...(tables.season_milestones ?? []),
+        {
+          status: "active",
+          created_at: "2026-12-28T00:00:00.000Z",
+          updated_at: "2026-12-28T00:00:00.000Z",
+          season_id: seasonId,
+          user_id: caller,
+          title,
+          position: index,
+          id,
+        },
+      ];
+    });
+
+    activities.forEach((activity, index) => {
+      const title = String(activity.title ?? "");
+      tables.season_activities = [
+        ...(tables.season_activities ?? []),
+        {
+          status: "todo",
+          priority: "normal",
+          created_at: "2026-12-28T00:00:00.000Z",
+          updated_at: "2026-12-28T00:00:00.000Z",
+          season_id: seasonId,
+          milestone_id:
+            (activity.milestone && insertedMilestoneIds.get(String(activity.milestone))) || null,
+          user_id: caller,
+          title,
+          position: index,
+          id: `row-activities-rpc-${rpcCounter}-${index}`,
+        },
+      ];
+    });
+
+    if (selectionId) {
+      tables.user_template_selections = (tables.user_template_selections ?? []).map((row) =>
+        row.id === selectionId && row.user_id === caller
+          ? { ...row, status: "converted", updated_at: "2026-12-28T00:00:00.000Z" }
+          : row
+      );
+    }
+
+    return { data: seasonId, error: null, count: null };
+  }
 
   function makeBuilder(table: string) {
     let op: "select" | "insert" | "update" | "upsert" | "delete" | "rpc" = "select";
@@ -317,12 +430,22 @@ export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [],
     },
     rpc(fn: string, args: Record<string, unknown> = {}) {
       rpcs.push({ fn, args });
+      if (fn === "create_season_with_content") {
+        return Promise.resolve(emulateCreateSeasonWithContent(args));
+      }
       return Promise.resolve({ data: null, error: null, count: null });
     },
     /** Direct access for assertions (mirror of the store). */
     tables,
     writes,
     rpcs,
+    /** The JWT identity emulated auth.uid() RPCs run as (mutable per test). */
+    get authUserId() {
+      return identity.userId;
+    },
+    set authUserId(value: string | null) {
+      identity.userId = value;
+    },
   };
 }
 

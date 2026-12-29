@@ -17,6 +17,8 @@ import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/ui/empty-state";
 import { appNavItems } from "@/config/navigation";
 import { SceneCard } from "@/features/today/components/scene-card";
+import { WelcomeBanner } from "@/features/today/components/welcome-banner";
+import { resolveNowWelcomeParam, type NowWelcomeKind } from "@/lib/first-run";
 import { ActivityCard } from "@/features/seasons/components/activity-card";
 import { getSeasonCategory } from "@/features/seasons/types";
 import { formatSceneHeading, formatShortDate } from "@/lib/utils/dates";
@@ -33,22 +35,34 @@ export const metadata = {
 };
 
 /**
- * Now Playing (Stage 07 §16) — the daily progress space. Answers the
- * five honest questions (what am I working towards, what matters
- * today, what can I realistically do, what progress have I made, what
- * is waiting) from real records only, with capped lists so the page
- * stays calm. Overdue items are presented without shame; Waiting Room
- * items never count as overdue; gentle-consistency indicators replace
- * any streak mechanic (§24).
+ * Now Playing (Stage 07 §16, Stage 08 §6) — the daily progress space.
+ * Answers the five honest questions (what am I working towards, what
+ * matters today, what can I realistically do, what progress have I
+ * made, what is waiting) from real records only, with capped lists so
+ * the page stays calm. Overdue items are presented without shame;
+ * Waiting Room items never count as overdue; gentle-consistency
+ * indicators replace any streak mechanic (§24).
+ *
+ * Stage 08: a Season activation lands here with a `?welcome=` banner
+ * (`first-season` | `new-season` | `template-season`). The banner only
+ * describes what actually exists — if the Season isn't visible, the
+ * copy stays generic and honest.
  */
-export default async function NowPlayingPage() {
+export default async function NowPlayingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireUser("/app/now");
+  const params = await searchParams;
   const profile = await getProfile(user.id);
   const firstName =
     (profile?.display_name ?? user.displayNameFallback ?? user.email ?? "there")
       .split(/\s+/)[0] ?? "there";
 
   const data = await getNowPlayingData(user.id, profile?.timezone);
+
+  const welcomeKind: NowWelcomeKind | null = resolveNowWelcomeParam(params.welcome);
 
   const hasActiveSeasons = data.activeSeasons.length > 0;
 
@@ -84,6 +98,20 @@ export default async function NowPlayingPage() {
           title={appNavItems[0].title}
           description={`Welcome back, ${firstName}. ${appNavItems[0].subtitle}`}
         />
+
+        {/* ── Stage 08 welcome (after a Season activation) ── */}
+
+        {welcomeKind ? (
+
+          <WelcomeBanner
+
+            kind={welcomeKind}
+
+            seasonTitle={data.activeSeasons[0]?.title ?? null}
+
+          />
+
+        ) : null}
 
         {/* ── Today's Scene ──────────────────────────────────────────── */}
         <SceneCard

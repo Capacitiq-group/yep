@@ -28,9 +28,15 @@ import {
  * database rejects (or a value the UI can never show).
  */
 describe("onboarding step configuration", () => {
-  it("defines exactly seven steps with unique sequential ids", () => {
-    expect(onboardingSteps).toHaveLength(7);
-    expect(onboardingSteps.map((step) => step.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  it("defines exactly eight steps with unique sequential ids", () => {
+    expect(onboardingSteps).toHaveLength(8);
+    expect(onboardingSteps.map((step) => step.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("keeps the Stage 08 first-focus step between the preference and starting-point steps", () => {
+    expect(onboardingSteps[5]).toMatchObject({ id: 6, label: "First focus" });
+    expect(onboardingSteps[6]).toMatchObject({ id: 7, label: "Starting point" });
+    expect(onboardingSteps[7]).toMatchObject({ id: 8, label: "All set" });
   });
 
   it("gives every step a label, heading and lead", () => {
@@ -97,5 +103,12 @@ describe("onboarding step configuration", () => {
         expect(pattern.test(text)).toBe(false);
       }
     }
+  });
+
+  it("describes the custom starting path as a real builder (Stage 08)", () => {
+    const custom = startingPathOptions.find((o) => o.value === "custom");
+    expect(custom?.description).toMatch(/first-focus sketch/);
+    // The old Stage 05 placeholder copy must not return.
+    expect(custom?.description).not.toMatch(/arrives in a later stage/);
   });
 });

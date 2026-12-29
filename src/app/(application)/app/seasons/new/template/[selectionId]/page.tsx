@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/app/page-header";
@@ -57,9 +57,11 @@ export default async function TemplateSeasonPage({
 
   const selection = result.data;
 
-  // The selection was already turned into a Season: continue to it.
+  // The selection was already turned into a Season: continue to it
+  // instead of dead-ending (Stage 08 — a repeated entry is never a
+  // duplicate creation, it's a redirect to the Season that exists).
   if (selection.seasonIdIfConverted) {
-    notFound();
+    redirect(`/app/seasons/${selection.seasonIdIfConverted}?welcome=duplicate`);
   }
 
   const template = isTemplateSlug(selection.templateId) ? getTemplate(selection.templateId) : undefined;

@@ -12,7 +12,7 @@ import { ChoiceCard, ChoiceGroup } from "@/features/onboarding/components/choice
 import { StepNav } from "@/features/onboarding/components/step-nav";
 
 /**
- * Step 6 — Your starting point. Three genuinely open paths; none of
+ * Step 7 — Your starting point. Three genuinely open paths; none of
  * them forces a goal, consumes AI credits or invents a plan on the
  * user's behalf. The choice is saved and the wizard moves to the
  * completion screen; every path stays reachable from the app later.
@@ -26,7 +26,7 @@ export function StartingPointStep({
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
-      <input type="hidden" name="step" value="6" />
+      <input type="hidden" name="step" value="7" />
 
       {state.status === "success" ? (
         <Alert variant="success" title={state.title ?? "Saved"}>
@@ -57,7 +57,7 @@ export function StartingPointStep({
         ))}
       </ChoiceGroup>
 
-      <StepNav backHref="/onboarding/step/5">
+      <StepNav backHref="/onboarding/step/6">
         <SubmitButton size="lg">Continue</SubmitButton>
       </StepNav>
     </form>

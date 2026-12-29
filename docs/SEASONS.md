@@ -87,7 +87,7 @@ milestone link, optional parent link (Detours).
   without it) but Timeline of Proof entries about completed work
   survive with their metadata snapshots.
 
-## 5. Creation
+## 5. Creation, review & activation (Stage 08)
 
 Two honest entry points (`/app/seasons/new`):
 
@@ -95,21 +95,59 @@ Two honest entry points (`/app/seasons/new`):
    saved Stage 06 selection. The selection (a personalised snapshot:
    name, outcome, dates, kept milestone/activity ids) is expanded
    against the version-controlled catalogue into an **editable draft**.
-   Submitting creates a private Season, links the provenance
-   (`template_id` + `template_selection_id`), flips the selection to
-   `converted` via the SECURITY DEFINER RPC
-   (`mark_template_selection_converted` — the only writer of that
-   status), and records a `season_created` story event. **The shared
-   template is never modified** — every write targets the user's own
-   rows.
-2. **Build my own** — a blank draft: name, why it matters, outcome,
-   category, start date, optional target date, optional starting
-   milestones. Starting simple is a first-class option.
+   **The shared template is never modified** — every write targets the
+   user's own rows.
+2. **Build my own** (`/app/seasons/new/own?intent=<uuid>`) — a blank
+   draft: name, why it matters, outcome, category, start date, optional
+   target date, optional starting milestones. Starting simple is a
+   first-class option. The `intent` parameter is a server-generated
+   UUID that stays in the URL across refreshes and back-navigation, so
+   the same attempt always dedupes to the same Season. When entered
+   from onboarding (`&first=1`), the first-focus sketch is prefilled.
 
-**Duplicate prevention:** every creation attempt carries a
-client-generated `submission_key` (UUID). A retry or refresh with the
-same key returns the original Season instead of duplicating it (partial
-unique index `(user_id, submission_key)` + service-level check).
+### Review before confirm
+
+The draft form (`SeasonDraftForm`) has two phases: **edit**, then a
+read-only **review** summary (name, outcome, why it matters, category,
+dates, milestones, activities — "Go back and edit" returns unchanged).
+**Nothing is created until the user confirms on the review screen.**
+Reviewing is enforced client-side; the server re-validates everything
+(Zod + database constraints), so a tampered payload can never skip it.
+
+### One transaction, zero partial failures
+
+Both paths activate through the `create_season_with_content` SECURITY
+DEFINER RPC (migration 0006): ONE database transaction inserts the
+Season (status `active`), its milestones and its activities, and flips
+the originating selection to `converted`. Identity comes from
+`auth.uid()` inside the RPC — never a parameter — and a foreign
+selection is refused before anything is written. Any constraint
+violation rolls back everything, so a half-built Season is impossible.
+After a successful activation the server action records the
+`season_created` story event and redirects to **Now Playing**
+(`/app/now?welcome=first-season|new-season|template-season`), where a
+dismissible, honest welcome banner confirms what actually exists.
+
+**Duplicate prevention — three layers:**
+
+1. **Submission key**: every attempt carries a `submission_key` (UUID).
+   A retry with the same key returns the original Season (partial
+   unique index `(user_id, submission_key)` + service pre-check; the
+   own-mode key comes from the URL `intent` so refresh/back keep it).
+2. **One Season per selection**: the partial unique index
+   `seasons_one_conversion_per_selection_idx` makes a second Season
+   from the same Stage 06 selection impossible; re-entry into the
+   creation page for a used selection redirects to the Season it
+   created (`?welcome=duplicate`), and the service resolves
+   already-linked selections to their Season whatever the stored
+   status says.
+3. **The RPC itself** dedupes repeats (same key or already-linked
+   selection) by returning the original Season id.
+
+Migration 0006 also repairs the Stage 07 gap (a failed conversion RPC
+could leave a selection linked to more than one Season): duplicate
+links were **released, not deleted** — every Season and every recorded
+outcome survives, the newest keeps the provenance link.
 
 ## 6. Deletion
 
@@ -135,6 +173,8 @@ event metadata), so the story never loses what actually happened.
 | `src/server/seasons/actions.ts` | Server actions (identity re-derived from the session on every call) |
 | `src/app/(application)/app/seasons/**` | List, chooser, build-own, from-template, detail pages |
 | `supabase/migrations/0005_season_planning_engine.sql` | All tables, enums, RLS, grants, RPC, indexes |
+| `supabase/migrations/0006_first_run_experience.sql` | First-focus columns, eight-step range, transactional creation RPC, one-per-selection unique index |
+| `src/lib/first-run.ts` | Welcome kinds + own-mode intent helpers (pure, unit-tested) |
 | `tests/server/seasons.test.ts` | Service behaviour incl. isolation, lifecycle, honest outcomes, dedupe |
 | `tests/features/seasons-lifecycle.test.ts` | Transition map + outcome semantics |
-| `supabase/tests/run-local-tests.mjs` (sections L & M) | Database-level RLS/constraint/RPC assertions |
+| `supabase/tests/run-local-tests.mjs` (sections L–N) | Database-level RLS/constraint/RPC assertions |
