@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/input";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Textarea } from "@/components/ui/textarea";
 import { idleState } from "@/lib/auth/action-state";
 import {
   countries,
@@ -15,9 +16,10 @@ import {
 import { saveProfileAction } from "@/server/auth/settings-actions";
 
 /**
- * Profile editor — display name, username, time zone, country and
- * language. The time zone list is computed server-side and handed in
- * as a prop, so client and server validate against one source.
+ * Profile editor — display name, username, personal introduction, time
+ * zone, country and language. The time zone list is computed
+ * server-side and handed in as a prop, so client and server validate
+ * against one source.
  */
 export function ProfileForm({
   profile,
@@ -26,6 +28,7 @@ export function ProfileForm({
   profile: {
     display_name: string | null;
     username: string | null;
+    bio: string | null;
     timezone: string;
     country: string | null;
     preferred_language: string;
@@ -86,6 +89,24 @@ export function ProfileForm({
       </Field>
 
       <Field
+        label="A few words about you"
+        htmlFor="bio"
+        error={fieldError("bio")}
+        hint="An optional short introduction, kept private to your account."
+        optional
+      >
+        <Textarea
+          id="bio"
+          name="bio"
+          rows={3}
+          maxLength={280}
+          defaultValue={profile.bio ?? ""}
+          placeholder="e.g. Training for my first 10k and finally learning the guitar."
+          invalid={Boolean(fieldError("bio"))}
+        />
+      </Field>
+
+      <Field
         label="Time zone"
         htmlFor="timezone"
         error={fieldError("timezone")}
@@ -132,6 +153,7 @@ export function ProfileForm({
         label="Preferred language"
         htmlFor="preferredLanguage"
         error={fieldError("preferredLanguage")}
+        hint="Yep's interface is English today — your choice is saved for when more languages arrive."
       >
         <Select
           id="preferredLanguage"

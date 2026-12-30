@@ -81,8 +81,8 @@ intentionally avoided.
 | 15 | Subscriptions & payments | `src/features/billing` + `src/lib/payments` + `src/app/api/webhooks/paystack` |
 | 16 | Help Centre & support tickets | `src/features/support` |
 | 17 | Administration | `src/app/admin` + `src/server/admin` |
-| 18 | Notifications & preferences | `src/features/notifications` |
-| 19 | Profiles & personal settings | `src/features/settings` |
+| 18 | Notifications & preferences — **preference storage & effects shipped in Workstream 3; delivery channels reserved** | `src/features/settings` + `src/server/auth/settings-actions.ts` + migration 0007 (see `docs/MYSELF-SETTINGS.md`) |
+| 19 | Profiles & personal settings — **shipped in Workstream 3** | `src/features/settings` + `src/app/(application)/app/myself` + `src/server/auth/account-*` (see `docs/MYSELF-SETTINGS.md`) |
 | 20 | Future widget support | Public API surface under `src/app/api/` (contract-first) |
 
 ## 4. Environment & secrets discipline

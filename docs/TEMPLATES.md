@@ -21,14 +21,16 @@ seed data with no AI calls anywhere in the flow.
 | `src/features/templates/data/categories.ts` | The six categories (name, description, Lucide icon) |
 | `src/features/templates/data/templates.ts` | **The catalogue** — curated seed data |
 | `src/features/templates/library.ts` | Pure helpers: lookup, filtering, featured, recently-added, structure counts |
-| `src/features/templates/components/` | `TemplateCard`, `CategoryFilter`, `TemplateSearch`, `FavouriteButton`, `BuildYourOwnCard`, `PersonaliseForm` |
-| `src/app/(application)/app/templates/page.tsx` | The library (`/app/templates`) |
+| `src/features/templates/components/` | `TemplateCard`, `CategoryFilter`, `TemplateSearch`, `FavouriteButton`, `BuildYourOwnCard`, `PersonaliseForm`, `EditCopyForm`, `SelectionStatusControl` |
+| `src/app/(application)/app/templates/page.tsx` | The library (`/app/templates`) — browsing, search, filters, My personalised copies |
 | `src/app/(application)/app/templates/[slug]/page.tsx` | Template preview (`/app/templates/<slug>`) |
 | `src/app/(application)/app/templates/[slug]/use/page.tsx` | Personalisation (`/app/templates/<slug>/use`) |
+| `src/app/(application)/app/templates/copies/[id]/page.tsx` | Edit one of your own personalised copies (`/app/templates/copies/<id>`) |
 | `src/lib/validation/templates.ts` | Shared Zod schemas (client UX + server security) |
 | `src/server/templates/service.ts` | Favourites + saved selections (Supabase, RLS-scoped) |
 | `src/server/templates/actions.ts` | Server actions: `toggleFavouriteAction`, `saveTemplateSelectionAction` |
 | `supabase/migrations/0004_template_library.sql` | `template_favourites` + `user_template_selections` (RLS) |
+| `supabase/migrations/0007_myself_and_preferences.sql` | Editable copy content columns + `set_template_selection_status()` RPC (Workstream 3) |
 | `scripts/check-contrast.mjs` | Palette contrast gate (also covers the library's tokens) |
 
 ## 2. Template data architecture
@@ -187,8 +189,61 @@ alert. Nothing breaks; nothing fakes success.
 | `tests/features/templates-catalogue.test.ts` | catalogue integrity, categories, filtering, recent ordering, no-deadline copy |
 | `tests/lib/validation/templates.test.ts` | Zod schemas, item-membership validation |
 | `tests/server/templates.test.ts` | favourites + selections services against a fake client: scoping, failure honesty, no-write-on-invalid |
+| `tests/server/templates-copies.test.ts` | Workstream 3 copy lifecycle: listing, ownership, content editing, dismiss/restore RPC, recently-used derivation |
 | `tests/ui/brand-and-entry.test.ts` | approved palette present, prohibited palette absent, public surfaces free of stage content, root redirect wiring |
 
 Live database behaviour (RLS, constraints, cascade) is asserted by the
 SQL harness sections in `supabase/tests/run-local-tests.mjs`; run it
 against a real project with `YEP_DB_TEST_REMOTE=1` and `DATABASE_URL`.
+
+---
+
+## 10. Editing personalised copies (Workstream 3)
+
+A saved copy is the user's own document, so they can go back and edit
+it — without ever touching the shared template the copy came from.
+
+**Where:** the library's "My personalised copies" section lists every
+selection row (newest first, real statuses) with **Edit copy** and —
+for converted rows — **View in My Seasons**. The editor lives at
+`/app/templates/copies/<id>` and reuses the same field set as
+personalisation: name, desired outcome, planning rhythm, target date
+and the milestone/activity checkboxes.
+
+**Rules that keep the data honest** (`updateTemplateSelection` in
+`src/server/templates/service.ts`):
+
+- Ownership first: the read is scoped to the session user, so another
+  user's copy id simply "does not exist" — the same answer for foreign
+  and missing rows.
+- **Converted copies are frozen.** A copy that became a Season was
+  snapshotted into that Season; editing it here would quietly desync
+  the two, so the service refuses and points at the Season. The edit
+  page renders the same explanation instead of a form that would fail.
+- Every milestone/activity id is re-validated against the ORIGINAL
+  template (`validateSelectionBelongsToTemplate`) — kept ids may only
+  ever be that template's ids; orphans are rejected, never invented.
+- A blank plan name can never reach the write (fail-closed guard in
+  the service, on top of the shared Zod schema).
+- The write payload contains **content columns only** — `user_id`,
+  `template_id` and `status` are not part of it at all, matching the
+  migration-0007 column grant, which deliberately excludes identity,
+  origin and lifecycle. A copy can never silently change owner, origin
+  or state from the browser.
+
+**Status transitions** (`selected ⇄ dismissed`, reversible; converted
+is frozen) run exclusively through the `set_template_selection_status()`
+SECURITY DEFINER RPC (migration 0007): JWT identity, ownership
+verified, foreign selections refused (`P0002`), converted copies
+refused (`P0001`), other states rejected (`22023`). The UI exposes it
+via `SelectionStatusControl` ("Dismiss" / "Restore"), and dismissed
+copies stay visible in the copies list with an honest note that
+nothing was deleted.
+
+## 11. Recently used (Workstream 3)
+
+The library derives a "Recently used" rail from real selection rows:
+`listRecentlyUsedTemplateIds` orders the user's copies newest-first,
+deduplicates by template id and drops ids no longer present in the
+catalogue. It is derived data — never a second record of "what you
+did" — and shows nothing when the user has no copies.

@@ -512,6 +512,7 @@ export type Database = {
           id: string;
           display_name: string | null;
           username: string | null;
+          bio: string | null;
           avatar_url: string | null;
           timezone: string;
           country: string | null;
@@ -525,6 +526,7 @@ export type Database = {
           id: string;
           display_name?: string | null;
           username?: string | null;
+          bio?: string | null;
           avatar_url?: string | null;
           timezone?: string;
           country?: string | null;
@@ -538,6 +540,7 @@ export type Database = {
           id?: string;
           display_name?: string | null;
           username?: string | null;
+          bio?: string | null;
           avatar_url?: string | null;
           timezone?: string;
           country?: string | null;
@@ -566,6 +569,11 @@ export type Database = {
           weekly_review_day: number | null;
           reduced_motion: boolean;
           accessibility_preferences: Json;
+          density: Database["public"]["Enums"]["user_density"];
+          motivational_messages: boolean;
+          informational_prompts: boolean;
+          default_landing: Database["public"]["Enums"]["user_landing_destination"];
+          date_style: Database["public"]["Enums"]["user_date_style"];
           created_at: string;
           updated_at: string;
         };
@@ -577,6 +585,11 @@ export type Database = {
           weekly_review_day?: number | null;
           reduced_motion?: boolean;
           accessibility_preferences?: Json;
+          density?: Database["public"]["Enums"]["user_density"];
+          motivational_messages?: boolean;
+          informational_prompts?: boolean;
+          default_landing?: Database["public"]["Enums"]["user_landing_destination"];
+          date_style?: Database["public"]["Enums"]["user_date_style"];
           created_at?: string;
           updated_at?: string;
         };
@@ -588,6 +601,11 @@ export type Database = {
           weekly_review_day?: number | null;
           reduced_motion?: boolean;
           accessibility_preferences?: Json;
+          density?: Database["public"]["Enums"]["user_density"];
+          motivational_messages?: boolean;
+          informational_prompts?: boolean;
+          default_landing?: Database["public"]["Enums"]["user_landing_destination"];
+          date_style?: Database["public"]["Enums"]["user_date_style"];
           created_at?: string;
           updated_at?: string;
         };
@@ -885,6 +903,10 @@ export type Database = {
         Args: { p_selection_id: string };
         Returns: undefined;
       };
+      set_template_selection_status: {
+        Args: { p_selection_id: string; p_status: string };
+        Returns: undefined;
+      };
       set_updated_at: {
         Args: Record<string, never>;
         Returns: undefined;
@@ -898,6 +920,9 @@ export type Database = {
       user_account_status: "active" | "suspended" | "deletion_requested" | "closed";
       user_role: "user" | "admin" | "support_agent";
       user_theme: "system" | "light" | "dark";
+      user_density: "spacious" | "compact";
+      user_landing_destination: "now" | "seasons" | "templates";
+      user_date_style: "day_month_year" | "month_day_year" | "iso";
       subscription_status: "trialing" | "active" | "past_due" | "paused" | "cancelled" | "expired";
       billing_interval: "monthly" | "yearly";
       season_status:

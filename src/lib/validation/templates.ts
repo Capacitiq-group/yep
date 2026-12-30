@@ -62,6 +62,25 @@ export const templateSelectionSchema = z.object({
 
 export type TemplateSelectionInput = z.infer<typeof templateSelectionSchema>;
 
+/**
+ * Editing an existing personalised copy: the same content fields as
+ * creation, minus the template identity — a copy can never be moved to
+ * a different template, and ownership/status are never client-writable
+ * (migration 0007 grants content columns only).
+ */
+export const templateSelectionUpdateSchema = z.object({
+  planName: planNameSchema,
+  desiredOutcome: outcomeSchema,
+  planningFrequency: z.enum(planningFrequencyValues).optional(),
+  targetDate: targetDateSchema,
+  milestones: z.array(itemIdSchema).max(24),
+  activities: z.array(itemIdSchema).max(64),
+});
+
+export type TemplateSelectionUpdateInput = z.infer<
+  typeof templateSelectionUpdateSchema
+>;
+
 /** Payload of a favourite toggle. */
 export const templateFavouriteSchema = z.object({
   templateId: templateSlugSchema,

@@ -7,7 +7,9 @@ import {
   registerSchema,
 } from "@/lib/validation/auth";
 import {
-  preferencesUpdateSchema,
+  bioSchema,
+  experiencePreferencesSchema,
+  notificationsPreferencesSchema,
   profileUpdateSchema,
   getTimezoneList,
 } from "@/lib/validation/profile";
@@ -151,38 +153,92 @@ describe("profile validation", () => {
     });
   });
 
-  describe("preferencesUpdateSchema", () => {
+  describe("experiencePreferencesSchema", () => {
     const base = {
       theme: "system",
-      schedulingStyle: "",
-      weeklyReviewDay: null,
-      remindersEnabled: false,
       reducedMotion: false,
+      density: "spacious",
+      dateStyle: "day_month_year",
+      defaultLanding: "now",
+      motivationalMessages: true,
+      informationalPrompts: true,
     };
 
     it("accepts defaults", () => {
-      expect(preferencesUpdateSchema.safeParse(base).success).toBe(true);
-    });
-
-    it("bounds weekly review day to 0–6 or null", () => {
-      expect(
-        preferencesUpdateSchema.safeParse({ ...base, weeklyReviewDay: 6 }).success
-      ).toBe(true);
-      expect(
-        preferencesUpdateSchema.safeParse({ ...base, weeklyReviewDay: 7 }).success
-      ).toBe(false);
-      expect(
-        preferencesUpdateSchema.safeParse({ ...base, weeklyReviewDay: -1 }).success
-      ).toBe(false);
+      expect(experiencePreferencesSchema.safeParse(base).success).toBe(true);
     });
 
     it("restricts theme values", () => {
       expect(
-        preferencesUpdateSchema.safeParse({ ...base, theme: "hotdog" }).success
+        experiencePreferencesSchema.safeParse({ ...base, theme: "hotdog" }).success
       ).toBe(false);
       expect(
-        preferencesUpdateSchema.safeParse({ ...base, theme: "dark" }).success
+        experiencePreferencesSchema.safeParse({ ...base, theme: "dark" }).success
       ).toBe(true);
+    });
+
+    it("restricts density, landing and date style to their closed sets", () => {
+      expect(
+        experiencePreferencesSchema.safeParse({ ...base, density: "cozy" }).success
+      ).toBe(false);
+      expect(
+        experiencePreferencesSchema.safeParse({ ...base, density: "compact" }).success
+      ).toBe(true);
+      expect(
+        experiencePreferencesSchema.safeParse({ ...base, defaultLanding: "admin" }).success
+      ).toBe(false);
+      expect(
+        experiencePreferencesSchema.safeParse({ ...base, defaultLanding: "templates" }).success
+      ).toBe(true);
+      expect(
+        experiencePreferencesSchema.safeParse({ ...base, dateStyle: "2026-03-12" }).success
+      ).toBe(false);
+      expect(
+        experiencePreferencesSchema.safeParse({ ...base, dateStyle: "iso" }).success
+      ).toBe(true);
+    });
+  });
+
+  describe("notificationsPreferencesSchema", () => {
+    const base = {
+      remindersEnabled: false,
+      schedulingStyle: "",
+      weeklyReviewDay: null,
+    };
+
+    it("accepts defaults", () => {
+      expect(notificationsPreferencesSchema.safeParse(base).success).toBe(true);
+    });
+
+    it("bounds weekly review day to 0–6 or null", () => {
+      expect(
+        notificationsPreferencesSchema.safeParse({ ...base, weeklyReviewDay: 6 }).success
+      ).toBe(true);
+      expect(
+        notificationsPreferencesSchema.safeParse({ ...base, weeklyReviewDay: 7 }).success
+      ).toBe(false);
+      expect(
+        notificationsPreferencesSchema.safeParse({ ...base, weeklyReviewDay: -1 }).success
+      ).toBe(false);
+    });
+
+    it("bounds scheduling style length", () => {
+      expect(
+        notificationsPreferencesSchema.safeParse({ ...base, schedulingStyle: "x".repeat(61) })
+          .success
+      ).toBe(false);
+    });
+  });
+
+  describe("bioSchema", () => {
+    it("accepts empty and trims", () => {
+      expect(bioSchema.safeParse("").success).toBe(true);
+      expect(bioSchema.safeParse("  hello  ").success).toBe(true);
+    });
+
+    it("bounds the introduction at 280 characters", () => {
+      expect(bioSchema.safeParse("x".repeat(280)).success).toBe(true);
+      expect(bioSchema.safeParse("x".repeat(281)).success).toBe(false);
     });
   });
 });

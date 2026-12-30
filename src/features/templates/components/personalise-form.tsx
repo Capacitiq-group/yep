@@ -28,7 +28,8 @@ export interface PersonaliseFormProps {
   template: TemplateDefinition;
 }
 
-const frequencyOptions: { value: string; label: string }[] = [
+/** Planning rhythm choices, shared with the copy-editing form. */
+export const frequencyOptions: { value: string; label: string }[] = [
   { value: "", label: "No fixed rhythm yet" },
   { value: "daily", label: "Daily" },
   { value: "weekly", label: "Weekly" },

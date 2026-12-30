@@ -178,6 +178,65 @@ export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [],
     return { data: seasonId, error: null, count: null };
   }
 
+
+
+  /**
+   * Emulate the migration-0007 `set_template_selection_status` SECURITY
+   * DEFINER RPC: verifies the selection belongs to the JWT subject,
+   * refuses converted copies, accepts only 'selected'/'dismissed', and
+   * flips the status in place. Mirrors the SQL contract so the REAL
+   * service code is tested end-to-end.
+   */
+  function emulateSetTemplateSelectionStatus(args: Record<string, unknown>) {
+    const failure = failures["rpc:set_template_selection_status"];
+    // Injected infrastructure failures carry no Postgres error code —
+    // exactly like a dropped connection in production — so the service
+    // reports them through its honest "try again" path rather than
+    // mistaking them for a domain refusal.
+    if (failure) return { data: null, error: { message: failure }, count: null };
+    const caller = identity.userId;
+    if (!caller) {
+      return {
+        data: null,
+        error: { message: "set_template_selection_status requires an authenticated user", code: "42501" },
+        count: null,
+      };
+    }
+
+    const selectionId = String(args.p_selection_id ?? "");
+    const status = String(args.p_status ?? "");
+
+    if (status !== "selected" && status !== "dismissed") {
+      return {
+        data: null,
+        error: { message: "status must be 'selected' or 'dismissed'", code: "22023" },
+        count: null,
+      };
+    }
+
+    const row = (tables.user_template_selections ?? []).find(
+      (candidate) => candidate.id === selectionId && candidate.user_id === caller
+    );
+    if (!row) {
+      return {
+        data: null,
+        error: { message: "selection not found for this user", code: "P0002" },
+        count: null,
+      };
+    }
+    if (row.status === "converted") {
+      return {
+        data: null,
+        error: { message: "selection already converted to a Season", code: "P0001" },
+        count: null,
+      };
+    }
+
+    row.status = status;
+    row.updated_at = "2026-12-28T00:00:00.000Z";
+    return { data: null, error: null, count: null };
+  }
+
   function makeBuilder(table: string) {
     let op: "select" | "insert" | "update" | "upsert" | "delete" | "rpc" = "select";
     let payload: Row | null = null;
@@ -378,15 +437,25 @@ export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [],
 
       if (op === "update") {
         writes.push({ table, op, payload, filters });
-        let updated = 0;
+        const updatedRows: Row[] = [];
         for (const row of applyFilters(rows)) {
           Object.assign(row, payload as Row);
-          updated += 1;
+          updatedRows.push(row);
         }
         tables[table] = rows;
-        // Supabase update returns the affected rows (service code uses
-        // select() chains occasionally; plain updates return data: []).
-        return { data: [], error: null, count: updated };
+        // With a select() chain the real API returns the affected rows;
+        // a plain update returns an empty array.
+        if (wantSingle === "single") {
+          return {
+            data: updatedRows[0] ?? null,
+            error: updatedRows.length === 0 ? { message: "no rows" } : null,
+            count: updatedRows.length,
+          };
+        }
+        if (wantSingle === "maybeSingle") {
+          return { data: updatedRows[0] ?? null, error: null, count: updatedRows.length };
+        }
+        return { data: [], error: null, count: updatedRows.length };
       }
 
       if (op === "upsert") {
@@ -432,6 +501,9 @@ export function buildFakeClient({ tables, failures = {}, writes = [], rpcs = [],
       rpcs.push({ fn, args });
       if (fn === "create_season_with_content") {
         return Promise.resolve(emulateCreateSeasonWithContent(args));
+      }
+      if (fn === "set_template_selection_status") {
+        return Promise.resolve(emulateSetTemplateSelectionStatus(args));
       }
       return Promise.resolve({ data: null, error: null, count: null });
     },

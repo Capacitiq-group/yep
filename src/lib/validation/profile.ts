@@ -107,6 +107,15 @@ export const languageCodes = languages.map((language) => language.code);
 
 export const themeValues = ["system", "light", "dark"] as const;
 
+/** How much room the interface gives content (user_preferences.density). */
+export const densityValues = ["spacious", "compact"] as const;
+
+/** Where the legacy /app redirect and signed-in entry points land. */
+export const landingValues = ["now", "seasons", "templates"] as const;
+
+/** How dates are presented across the surfaces that honour it. */
+export const dateStyleValues = ["day_month_year", "month_day_year", "iso"] as const;
+
 export const weeklyReviewDayOptions = [
   { value: 0, label: "Sunday" },
   { value: 1, label: "Monday" },
@@ -155,9 +164,17 @@ export function getTimezoneList(): string[] {
 
 /* ── Schemas ────────────────────────────────────────────────────────── */
 
+export const bioSchema = z
+  .string()
+  .trim()
+  .max(280, "Keep your introduction under 280 characters.")
+  .optional()
+  .or(z.literal(""));
+
 export const profileUpdateSchema = z.object({
   displayName: displayNameSchema,
   username: usernameSchema,
+  bio: bioSchema,
   timezone: z
     .string()
     .min(1, "Choose a time zone.")
@@ -171,8 +188,31 @@ export const profileUpdateSchema = z.object({
   preferredLanguage: z.enum(languageCodes as unknown as [string, ...string[]]),
 });
 
-export const preferencesUpdateSchema = z.object({
+/**
+ * Appearance & experience preferences — how Yep presents itself to
+ * this person. Every value maps to a real effect: theme and reduced
+ * motion drive the design tokens, density drives the spacing tokens,
+ * date style drives the shared date formatter, default landing drives
+ * the signed-in entry redirect, and the two toggles gate optional
+ * encouragement copy and in-app hints.
+ */
+export const experiencePreferencesSchema = z.object({
   theme: z.enum(themeValues),
+  reducedMotion: z.boolean(),
+  density: z.enum(densityValues),
+  dateStyle: z.enum(dateStyleValues),
+  defaultLanding: z.enum(landingValues),
+  motivationalMessages: z.boolean(),
+  informationalPrompts: z.boolean(),
+});
+
+/**
+ * Notification & rhythm preferences. Reminders toggle the weekly-review
+ * reminder preference stored on the account; scheduling style and the
+ * weekly review day shape the rhythm hints around Episodes.
+ */
+export const notificationsPreferencesSchema = z.object({
+  remindersEnabled: z.boolean(),
   schedulingStyle: z
     .string()
     .trim()
@@ -185,11 +225,10 @@ export const preferencesUpdateSchema = z.object({
     .min(0)
     .max(6)
     .nullable(),
-  remindersEnabled: z.boolean(),
-  reducedMotion: z.boolean(),
 });
 
 /* Avatar rules live in ./avatar.ts (shared with browser + storage). */
 
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
-export type PreferencesUpdateInput = z.infer<typeof preferencesUpdateSchema>;
+export type ExperiencePreferencesInput = z.infer<typeof experiencePreferencesSchema>;
+export type NotificationsPreferencesInput = z.infer<typeof notificationsPreferencesSchema>;

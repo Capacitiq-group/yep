@@ -86,11 +86,13 @@ async function GuardedShell({
 
   return (
     <div className="flex min-h-dvh">
-      {/* Adopt the account's theme + reduced-motion choice (Stage 02
-          columns now applied by the Stage 03 theme engine). */}
+      {/* Adopt the account's theme, reduced-motion and density choice
+          (Stage 02 columns now applied by the Stage 03 theme engine,
+          extended by Workstream 3 with content density). */}
       <SyncAccountPreferences
         theme={preferences?.theme ?? null}
         reducedMotion={preferences?.reduced_motion ?? null}
+        density={preferences?.density ?? null}
       />
 
       {/* Desktop sidebar (lg+) */}

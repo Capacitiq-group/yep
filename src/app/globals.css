@@ -315,3 +315,29 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ────────────────────────────────────────────────────────────────────
+   Content density (Myself → Experience). "Compact" tightens the shared
+   card padding, page rhythm and stack gaps on surfaces that use the
+   standard utilities; "spacious" is the default and needs no rules.
+   ──────────────────────────────────────────────────────────────────── */
+[data-density="compact"] .p-6 {
+  padding: 1rem;
+}
+@media (min-width: 40rem) {
+  [data-density="compact"] .sm\:p-8 {
+    padding: 1.25rem;
+  }
+}
+[data-density="compact"] .py-8,
+[data-density="compact"] .py-10,
+[data-density="compact"] .py-12 {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+}
+[data-density="compact"] .gap-6 {
+  gap: 1rem;
+}
+[data-density="compact"] .gap-8 {
+  gap: 1.25rem;
+}

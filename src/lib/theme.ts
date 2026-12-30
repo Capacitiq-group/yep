@@ -18,6 +18,7 @@
 
 export const THEME_STORAGE_KEY = "yep-theme";
 export const MOTION_STORAGE_KEY = "yep-reduced-motion";
+export const DENSITY_STORAGE_KEY = "yep-density";
 
 export const themePreferences = ["system", "light", "dark"] as const;
 export type ThemePreference = (typeof themePreferences)[number];
@@ -64,6 +65,19 @@ export function applyReducedMotion(reduced: boolean): void {
 }
 
 /**
+ * Apply the content-density preference to the document root. The
+ * compact value drives shared spacing rules in globals.css; spacious
+ * is the default and clears the attribute entirely.
+ */
+export function applyDensity(density: "spacious" | "compact"): void {
+  if (density === "compact") {
+    document.documentElement.dataset.density = "compact";
+  } else {
+    delete document.documentElement.dataset.density;
+  }
+}
+
+/**
  * Inline, no-dependency bootstrap script injected in the root layout.
  * It runs before first paint so there is no flash of the wrong theme:
  * reads the persisted preference (falling back to the OS setting),
@@ -73,4 +87,6 @@ export const themeBootstrapScript = `(function(){try{var t=localStorage.getItem(
   THEME_STORAGE_KEY
 )});if(t!=="light"&&t!=="dark"&&t!=="system"){t="system"}var d=window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.dataset.theme=(t==="system"?(d?"dark":"light"):t);if(localStorage.getItem(${JSON.stringify(
   MOTION_STORAGE_KEY
-)})==="true"){document.documentElement.dataset.motion="reduced"}}catch(e){}})();`;
+)})==="true"){document.documentElement.dataset.motion="reduced"}if(localStorage.getItem(${JSON.stringify(
+  DENSITY_STORAGE_KEY
+)})==="compact"){document.documentElement.dataset.density="compact"}}catch(e){}})();`;

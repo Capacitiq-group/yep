@@ -26,6 +26,21 @@ export const templates: TemplateDefinition[] = [
       "A monthly savings rhythm: pick a realistic amount, make it automatic, and review the plan against what actually happened. The plan bends when a month gets expensive — the habit is what carries forward.",
     outcome:
       "A growing savings buffer and a clear, judgement-free picture of where your money goes.",
+    // Who this fits and what to have ready — shown on the template preview
+    // so users can decide honestly before they start.
+    suitedFor: [
+      "You have some income coming in and want to build a savings habit that sticks",
+      "You can name one amount you could set aside every month without strain",
+      "You're not sure where your money actually goes and want to see it honestly",
+      "You'd rather automate saving than rely on willpower at the end of the month",
+      "You want a plan that bends when a month gets expensive, not one that shames you",
+    ],
+    prepare: [
+      "A rough figure of what you could save monthly — even a small one",
+      "A few quiet minutes to pick what you're saving for",
+      "A rough sense of your fixed monthly costs, like rent, transport and bills",
+      "Somewhere separate to keep savings — a second account or a labelled pot",
+    ],
     milestones: [
       {
         id: "set_target",
@@ -83,6 +98,18 @@ export const templates: TemplateDefinition[] = [
       "Turn three months of statements into a budget you can actually live with. Every category gets an honest limit, spending gets tracked gently, and the budget gets tuned until it fits your real life.",
     outcome:
       "A monthly budget you chose on purpose — and the calm of knowing where every rand, pound or dollar goes.",
+    suitedFor: [
+      "You can't say with confidence where your money goes each month",
+      "You've tried a budget before and its limits never fitted real life",
+      "You're willing to look at actual spending numbers, not remembered ones",
+      "You want one simple set of categories, not a complicated system",
+    ],
+    prepare: [
+      "Your last three months of statements, from your banking app or paperwork",
+      "An evening to group your spending into categories and set limits",
+      "A rough list of your fixed monthly costs as a starting point",
+      "A few minutes a day to track spending during the two-week stretch",
+    ],
     milestones: [
       {
         id: "gather_numbers",
@@ -131,6 +158,19 @@ export const templates: TemplateDefinition[] = [
       "Map the whole syllabus, be honest about what you know, and spend your time where it counts. Active revision rounds and past-paper rehearsals replace rereading and hope.",
     outcome:
       "Exam readiness across every topic, with past papers attempted and weak spots closed.",
+    suitedFor: [
+      "You have an exam coming with a rough date to count back from",
+      "You don't know exactly what the exam can ask about",
+      "Rereading notes hasn't been working and you need a better method",
+      "You can give revision a few hours most weeks between now and then",
+      "You want to spend time on weak topics, not the comfortable ones",
+    ],
+    prepare: [
+      "The syllabus or topic list your exam follows — or your best guess at one",
+      "The exam date, even if it might still move",
+      "A past paper or practice questions to rehearse with",
+      "Your most recent marked work, if you have it, to spot weak topics",
+    ],
     milestones: [
       {
         id: "map_syllabus",
@@ -184,6 +224,18 @@ export const templates: TemplateDefinition[] = [
       "Break any assignment into stages: understand the brief, plan the research, draft in pieces, and revise with time to spare. The deadline becomes a series of small, calm sessions.",
     outcome:
       "Every assignment submitted on time, in stages, with time left to review.",
+    suitedFor: [
+      "You have an assignment with a due date and a brief you haven't fully read",
+      "You tend to leave everything until the last night",
+      "You'd rather work in calm sessions than one long panic",
+      "You can find a few short sessions a week until the deadline",
+    ],
+    prepare: [
+      "The assignment brief and any marking criteria you were given",
+      "The due date, so the stages can be planned backwards from it",
+      "A rough sense of how many sessions a week you can spare",
+      "One place to keep sources, drafts and notes together",
+    ],
     milestones: [
       {
         id: "understand_brief",
@@ -238,6 +290,19 @@ export const templates: TemplateDefinition[] = [
       "Define what being able to do the skill means for you, practise on a steady rhythm, and prove it with small real projects. Progress is measured by what you can do — not by how you feel about it.",
     outcome:
       "A working ability in your chosen skill, proven by small finished projects.",
+    suitedFor: [
+      "You've been meaning to learn something specific — a language, a tool, a craft",
+      "You can say what being able to do the skill would look like for you",
+      "You can give the skill a few short sessions most weeks",
+      "You'd rather finish one real project than collect half-done courses",
+      "You're tired of starting things and quietly dropping them",
+    ],
+    prepare: [
+      "The skill, written down as one 'can do' sentence you can test",
+      "One course, book or person you'll learn from — just one",
+      "Roughly three short slots a week you can protect for practice",
+      "A tiny first project idea to aim the learning at",
+    ],
     milestones: [
       {
         id: "define_can_do",
@@ -291,6 +356,19 @@ export const templates: TemplateDefinition[] = [
       "Talk to customers before building anything, put a simple offer in front of them, and make the first sale with the smallest possible version. Foundations follow proof — not the other way round.",
     outcome:
       "A tested offer, first customers, and the basics running — without betting everything upfront.",
+    suitedFor: [
+      "You have an idea you keep coming back to but haven't tested",
+      "You can talk to a handful of potential customers before building anything",
+      "You want proof of demand before spending serious money",
+      "You're willing to sell the smallest version first, even if it's rough",
+      "You'd rather learn from real customers than from more planning",
+    ],
+    prepare: [
+      "The idea, squeezed into one sentence: who it helps and how",
+      "A handful of people you could talk to who might actually buy",
+      "A simple way for someone to pay you if they say yes",
+      "A rough cap on what you can afford to test before earning anything",
+    ],
     milestones: [
       {
         id: "sharpen_idea",
@@ -343,6 +421,19 @@ export const templates: TemplateDefinition[] = [
       "Target the roles you actually want, prepare materials once, and run applications as a tracked pipeline. Interviews get practised out loud, and offers get compared against what matters to you.",
     outcome:
       "A focused search with applications sent, interviews practised and offers compared calmly.",
+    suitedFor: [
+      "You're job hunting and it currently feels like scattergun applying",
+      "You know roughly the kind of role you want, even if not the exact one",
+      "Your CV exists but hasn't been touched in a while",
+      "You can give the search a few focused hours each week",
+      "You want to compare offers on what matters to you, not just the number",
+    ],
+    prepare: [
+      "Your current CV, ready to be refreshed with real results",
+      "A short list of roles and companies you'd genuinely want",
+      "A place to track applications so nothing gets lost",
+      "A friend, or a mirror, for practising answers out loud",
+    ],
     milestones: [
       {
         id: "define_target",
@@ -395,6 +486,18 @@ export const templates: TemplateDefinition[] = [
       "Gather the facts of what you did, reflect honestly on feedback, and turn it into clear asks for what comes next. The review becomes a conversation you prepared for — not one you endured.",
     outcome:
       "A review grounded in your real work, with clear asks for what's next.",
+    suitedFor: [
+      "You have a review coming up and no clear idea what you'll say",
+      "You did real work this period but can't recall the specifics under pressure",
+      "You want to ask for something — growth, scope, a change — with evidence",
+      "You'd rather walk in prepared than let nerves do the talking",
+    ],
+    prepare: [
+      "Roughly two weeks of head start, so evidence beats memory",
+      "Anything that jogs your recall — emails, messages, tickets, past feedback",
+      "One or two things you genuinely want from the conversation",
+      "A quiet ten minutes to rehearse your opening line",
+    ],
     milestones: [
       {
         id: "collect_evidence",
@@ -442,6 +545,19 @@ export const templates: TemplateDefinition[] = [
       "Mine your history for moments that came easily, ask the people around you what they see, and test small hunches with real tasks. You finish with a written, evidenced list of strengths — not vibes.",
     outcome:
       "A written list of your real strengths, with examples that prove each one.",
+    suitedFor: [
+      "You're unsure what you're actually good at and tired of guessing",
+      "You can look back at past moments without over-editing them",
+      "You have a few people who know you well and will answer honestly",
+      "You're willing to try a couple of unfamiliar things and watch how they feel",
+      "You want evidence behind your strengths, not vibes",
+    ],
+    prepare: [
+      "A quiet hour to list moments you're proud of",
+      "Three people who'll tell you the truth when you ask what you do well",
+      "Two small unfamiliar tasks you could try, even tiny ones",
+      "Somewhere to write the list so it survives past this week",
+    ],
     milestones: [
       {
         id: "mine_history",
@@ -487,6 +603,19 @@ export const templates: TemplateDefinition[] = [
       "Audit one honest week, design the day you'd actually want, and trial it for two weeks. Whatever survives the trial is the routine — the rest was decoration.",
     outcome:
       "A daily routine you chose on purpose — and kept for a month.",
+    suitedFor: [
+      "Your days feel shapeless and you can't say where the hours went",
+      "You know something needs to change but not exactly what",
+      "You'd rather design one ordinary day than chase a perfect morning",
+      "You can keep a simple time log for one week, honestly",
+      "You're open to trialling a new routine for two weeks and letting it prove itself",
+    ],
+    prepare: [
+      "A way to track a week of your time — paper or phone, whatever you'll keep up",
+      "A rough note of when your energy is highest and lowest",
+      "One habit you'd protect even on a bad day — your anchor",
+      "A clear idea of which time leak you'd give up first",
+    ],
     milestones: [
       {
         id: "audit_week",
@@ -535,6 +664,18 @@ export const templates: TemplateDefinition[] = [
       "The whole path in order: learner's permit, theory, supervised hours, the practical test and the first solo drives. Each milestone is a real gate — so nothing surprises you at the test centre.",
     outcome:
       "Your licence in hand — theory passed, test passed, paperwork done.",
+    suitedFor: [
+      "You're starting from scratch and want the whole licence path in order",
+      "You already know which licence you're going for",
+      "You can fit lessons and supervised practice around your week",
+      "You want each gate — permit, theory, test — planned before it sneaks up",
+    ],
+    prepare: [
+      "A quick look at your region's licensing steps — they differ by country",
+      "A rough sense of what lessons and test fees cost where you live",
+      "Some weekly space for lessons and supervised practice",
+      "A way to log hours as you go, even on your phone",
+    ],
     milestones: [
       {
         id: "learners_permit",
@@ -589,6 +730,18 @@ export const templates: TemplateDefinition[] = [
       "Decide, budget, pack in stages, move, and settle in — with the admin switched over and the old place handed back properly. Boxes get labelled, essentials stay findable, nothing lives in limbo.",
     outcome:
       "Moved in, essentials unpacked, admin switched over and your deposit recovered.",
+    suitedFor: [
+      "You're moving home and the to-do list currently lives in your head",
+      "You have a rough moving window — a lease ending or a sale completing",
+      "You want boxes labelled and essentials findable, not chaos on day one",
+      "You'd rather hand the old place back properly and see your deposit again",
+    ],
+    prepare: [
+      "A rough moving date, even a loose one",
+      "A budget figure for the move — transport, deposits and the boring costs",
+      "A shortlist of areas or places you're seriously considering",
+      "A few sturdy boxes and a marker, because labelling starts early",
+    ],
     milestones: [
       {
         id: "decide_budget",
@@ -645,6 +798,18 @@ export const templates: TemplateDefinition[] = [
       "Ten honest minutes a week: how you actually are, what drained you, what helped. Over a month the notes show patterns — and one small thing worth adjusting. No streaks, no scores, just noticing.",
     outcome:
       "Ten honest minutes a week that show how you actually are — and what to adjust.",
+    suitedFor: [
+      "You want to know how you actually are, not just how busy you are",
+      "You can protect ten honest minutes once a week",
+      "You'd rather notice patterns than fix everything at once",
+      "You don't want streaks, scores or pressure — just a regular pause",
+    ],
+    prepare: [
+      "A day and time that will genuinely happen each week",
+      "Three questions you're willing to answer honestly",
+      "A quiet spot, and ten minutes that belong to nobody else",
+      "A place to keep the answers so a month of them can be read together",
+    ],
     milestones: [
       {
         id: "set_up",
@@ -690,6 +855,18 @@ export const templates: TemplateDefinition[] = [
       "You know the person. This template turns 'I should really message them' into a message sent, a conversation had and a next contact on the calendar — without pressure or grand gestures.",
     outcome:
       "A real conversation had — and a next contact on the calendar.",
+    suitedFor: [
+      "There's someone you've been meaning to message for weeks — or years",
+      "You know why they matter but never find the right moment",
+      "You'd rather send a simple honest message than a grand gesture",
+      "You're prepared to listen more than you talk when you do connect",
+    ],
+    prepare: [
+      "The one person you'll start with — specific, not 'people in general'",
+      "A line or two on why you're reaching out now",
+      "A simple suggestion for talking or meeting, low effort for both of you",
+      "Room in your calendar for the next contact once it happens",
+    ],
     milestones: [
       {
         id: "choose_person",

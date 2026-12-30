@@ -11,8 +11,10 @@ import {
 } from "react";
 
 import {
+  DENSITY_STORAGE_KEY,
   MOTION_STORAGE_KEY,
   THEME_STORAGE_KEY,
+  applyDensity,
   applyReducedMotion,
   applyTheme,
   isThemePreference,
@@ -20,6 +22,7 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from "@/lib/theme";
+import { isDensity, type Density } from "@/features/settings/experience";
 
 /**
  * Client theme context. Hydration-safe: values are initialised lazily
@@ -38,6 +41,9 @@ interface ThemeContextValue {
   /** In-app reduced-motion preference (mirrors prefers-reduced-motion). */
   reducedMotion: boolean;
   setReducedMotion: (reduced: boolean) => void;
+  /** How much room content gets: spacious (default) or compact. */
+  density: Density;
+  setDensity: (density: Density) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -61,6 +67,16 @@ function readStoredReducedMotion(): boolean {
   }
 }
 
+function readStoredDensity(): Density {
+  if (typeof window === "undefined") return "spacious";
+  try {
+    const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
+    return isDensity(stored) ? stored : "spacious";
+  } catch {
+    return "spacious";
+  }
+}
+
 function readSystemDark(): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -70,6 +86,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
   const [systemDark, setSystemDark] = useState<boolean>(readSystemDark);
   const [reducedMotion, setReducedMotionState] = useState<boolean>(readStoredReducedMotion);
+  const [density, setDensityState] = useState<Density>(readStoredDensity);
 
   // Follow OS changes while the preference is "system" (external system
   // subscription — callback state updates are the sanctioned pattern).
@@ -92,6 +109,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyReducedMotion(reducedMotion);
   }, [reducedMotion]);
 
+  useEffect(() => {
+    applyDensity(density);
+  }, [density]);
+
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
     try {
@@ -110,6 +131,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setDensity = useCallback((next: Density) => {
+    setDensityState(next);
+    try {
+      localStorage.setItem(DENSITY_STORAGE_KEY, next);
+    } catch {
+      // Storage unavailable — the in-session state still applies.
+    }
+  }, []);
+
   const resolvedTheme = useMemo(
     () => resolveTheme(preference, systemDark),
     [preference, systemDark]
@@ -122,8 +152,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setPreference,
       reducedMotion,
       setReducedMotion,
+      density,
+      setDensity,
     }),
-    [preference, resolvedTheme, setPreference, reducedMotion, setReducedMotion]
+    [preference, resolvedTheme, setPreference, reducedMotion, setReducedMotion, density, setDensity]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

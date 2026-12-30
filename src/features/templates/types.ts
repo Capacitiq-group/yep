@@ -60,6 +60,16 @@ export interface TemplateDefinition {
   description: string;
   /** The concrete result a user works towards. */
   outcome: string;
+  /**
+   * The circumstances this template fits best — three to five concrete
+   * statements shown in the preview so users can self-select honestly.
+   */
+  suitedFor: string[];
+  /**
+   * What a user should have ready before starting — three to five
+   * concrete, obtainable items (no paid tools, no document demands).
+   */
+  prepare: string[];
   milestones: TemplateMilestone[];
   activities: TemplateActivity[];
   /**

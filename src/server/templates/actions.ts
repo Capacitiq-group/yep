@@ -1,13 +1,21 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { errorState, successState } from "@/lib/auth/action-state";
 import type { FormActionState } from "@/lib/auth/action-state";
-import { templateFavouriteSchema, templateSelectionSchema } from "@/lib/validation/templates";
+import {
+  templateFavouriteSchema,
+  templateSelectionSchema,
+  templateSelectionUpdateSchema,
+} from "@/lib/validation/templates";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   addFavourite,
   removeFavourite,
   saveTemplateSelection,
+  setTemplateSelectionStatus,
+  updateTemplateSelection,
 } from "@/server/templates/service";
 import { getSessionUser } from "@/server/auth/session";
 
@@ -136,4 +144,103 @@ export async function saveTemplateSelectionAction(
     `"${result.data.planName}" is saved to your account. Start it as a Season whenever you're ready.`,
     { selectionId: result.data.id }
   );
+}
+
+/** Result payload for the small, non-form selection controls. */
+export interface SelectionStatusActionState {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Edit an existing personalised copy. The copy stays bound to its
+ * original template (the template id never travels through the form);
+ * the service re-validates every milestone/activity id against that
+ * original and refuses to touch copies that already became a Season.
+ */
+export async function updateTemplateSelectionAction(
+  _state: FormActionState,
+  formData: FormData
+): Promise<FormActionState> {
+  if (!isSupabaseConfigured()) {
+    return errorState(
+      "Accounts are not configured yet",
+      "Editing a personalised template needs the account backend. Please try again once the deployment is configured."
+    );
+  }
+
+  const user = await getSessionUser();
+  if (!user) {
+    return errorState(
+      "Session expired",
+      "Sign in again to edit this copy — your choices are kept in the form."
+    );
+  }
+
+  const selectionId = asString(formData, "selectionId");
+  const parsed = templateSelectionUpdateSchema.safeParse({
+    planName: asString(formData, "planName"),
+    desiredOutcome: asString(formData, "desiredOutcome"),
+    planningFrequency: asString(formData, "planningFrequency") || undefined,
+    targetDate: asString(formData, "targetDate"),
+    milestones: asStringArray(formData, "milestones"),
+    activities: asStringArray(formData, "activities"),
+  });
+
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return errorState(
+      "Not saved",
+      first?.message ?? "Something in the form didn't look right — check it and try again."
+    );
+  }
+
+  if (!selectionId) {
+    return errorState("Not saved", "We couldn't tell which copy this is. Go back and try again.");
+  }
+
+  const result = await updateTemplateSelection(user.id, selectionId, parsed.data);
+  if (!result.ok) {
+    return errorState("Not saved", result.error);
+  }
+
+  revalidatePath("/app/templates");
+  revalidatePath("/app/myself");
+
+  return successState(
+    "Changes saved",
+    `"${result.data.planName}" is updated — the original template is untouched, as always.`,
+    { selectionId: result.data.id }
+  );
+}
+
+/**
+ * Dismiss (or restore) a personalised copy. Converted copies are
+ * refused by the service — their lifecycle belongs to the Season
+ * engine, and the duplicate-prevention indexes rely on that.
+ */
+export async function setTemplateSelectionStatusAction(
+  selectionId: string,
+  next: "dismissed" | "selected"
+): Promise<SelectionStatusActionState> {
+  if (!isSupabaseConfigured()) {
+    return {
+      ok: false,
+      error: "Accounts aren't configured on this deployment yet, so copies can't be updated.",
+    };
+  }
+
+  const user = await getSessionUser();
+  if (!user) {
+    return { ok: false, error: "Your session expired — sign in again and try that once more." };
+  }
+
+  const result = await setTemplateSelectionStatus(user.id, selectionId, next);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  revalidatePath("/app/templates");
+  revalidatePath("/app/myself");
+  return { ok: true };
 }
