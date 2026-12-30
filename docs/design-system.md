@@ -292,3 +292,31 @@ Compositions built only from library primitives — demonstrated on
   `npm run typecheck`, `npm run test`, `npm run check:contrast`,
   `npm run build`, and a real browser pass over `/design-system` in
   light and dark themes at mobile/desktop widths.
+
+## 13. The 3D world (Stage 09)
+
+The immersive environment in `src/features/world/` extends this system
+into three dimensions under the same rules:
+
+- **Tokens first.** The scene reads its colours live from
+  `globals.css` (`--canvas`, `--sky`, `--accent`, `--accent-strong`,
+  `--ink`, `--ink-secondary`, `--positive`, `--warning`, `--info`) via
+  `useWorldPalette`, so light and dark themes stay exact and the
+  contrast gate keeps governing the shared values. Terrain/foliage
+  tones are documented tints of the brand deep green (the ADR-0005
+  "tints and shades" family), not new brand colours; the contrast gate
+  does not apply to shaded 3D geometry (no text), but the palette
+  comment in `use-world-palette.ts` records every value's provenance.
+- **Brand prohibitions hold.** No gradients, no glassmorphism, no
+  sparkle decoration — the world is flat-shaded, art-directed and
+  calm; NoToneMapping keeps the lemon-lime accent true.
+- **Motion rules hold.** Ambient animation (cloud drift, pulse rings,
+  floating marker) is gentle, meaningful, and fully collapsed under
+  the system or in-app reduced-motion preference.
+- **UI over the world is normal UI.** Chips, panels, the object guide
+  and the fallback use the standard library components and tokens —
+  the 3D canvas is the only custom visual layer, and everything the
+  user reads or clicks is regular DOM.
+- Reference harness: `/world-preview` (gated like this page, synthetic
+  fixtures only). Full details:
+  [`docs/IMMERSIVE-EXPERIENCE.md`](IMMERSIVE-EXPERIENCE.md).

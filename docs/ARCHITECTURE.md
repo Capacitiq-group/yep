@@ -1,8 +1,8 @@
 # Yep — Architecture
 
-Status: **Stage 07 — Season & Planning Engine, real application
-access & preview authentication**. This document describes what exists
-today and the conventions every later stage must follow.
+Status: **Stage 09 — Immersive 3D world foundation.** This document
+describes what exists today and the conventions every later stage must
+follow.
 
 ## 1. System at a glance
 
@@ -37,7 +37,7 @@ else.
 | `src/components/ui/` | Reusable presentational components (Button, Card, Badge, Container, Input, Select, PasswordInput, Checkbox, Field, Alert, SubmitButton). State-complete: hover, focus, pressed, disabled, loading. |
 | `src/components/layout/` | Layout chrome: public site header, app header (mobile/tablet) and the `layout/app/` shell parts — sidebar, sidebar nav, mobile bottom nav, account menu, page header, hash scroll. |
 | `src/config/` | Product identity strings and the central navigation model (`appNavItems` — the single source of truth for routes, labels, icons and page titles). |
-| `src/features/` | Feature-layer components: `auth/` forms (+ the preview six-digit verification), `settings/` profile & preferences editors, `onboarding/` the Stage 05 wizard, `templates/` the Stage 06 Template Library, `seasons/` the Stage 07 Season UI (draft form, workspace, dialogs, lifecycle controls), `today/` the Daily Scene card, `weekly-review/` the Episode form, `design-system/` gallery. |
+| `src/features/` | Feature-layer components: `auth/` forms (+ the preview six-digit verification), `settings/` profile & preferences editors, `onboarding/` the Stage 05 wizard, `templates/` the Stage 06 Template Library, `seasons/` the Stage 07 Season UI (draft form, workspace, dialogs, lifecycle controls), `today/` the Daily Scene card, `weekly-review/` the Episode form, `world/` the Stage 09 immersive 3D world (pure data→world mapping, scene components, camera rig, panels, guide, fallback), `design-system/` gallery. |
 | `src/lib/supabase/` | Browser, server (anon + cookies), proxy and admin (service-role) clients; shared config gate; generated database types. |
 | `src/lib/auth/` | Auth-specific pure logic: safe redirects, error copy, action-state shape. |
 | `src/lib/validation/` | Shared Zod schemas (auth forms, profile, preferences, avatar rules) used by client AND server. |
@@ -47,7 +47,7 @@ else.
 | `src/lib/env.ts` | Environment variable registry + safe accessors. |
 | `src/lib/errors.ts` | Shared error classes (`EnvVarMissingError`, `IntegrationError`). |
 | `src/lib/utils/` | Small helpers (`cn`). |
-| `src/server/` | Server-side business logic (see `src/server/README.md`): `auth/` session, actions, profile services and the preview actions; `onboarding/` wizard state and completion; `templates/` favourites + selections; `seasons/` the Stage 07 planning engine — service, outcomes, changes, reviews, now-playing, story, actions and date helpers. |
+| `src/server/` | Server-side business logic (see `src/server/README.md`): `auth/` session, actions, profile services and the preview actions; `onboarding/` wizard state and completion; `templates/` favourites + selections; `seasons/` the Stage 07 planning engine — service, outcomes, changes, reviews, now-playing, story, world (Stage 09 world data), actions and date helpers. |
 | `src/types/` | Cross-cutting shared types (`Result`, helpers). |
 | `supabase/migrations/` | Version-controlled SQL schema (user foundation, storage buckets, onboarding, template library, season & planning engine, first-run experience). |
 | `supabase/tests/` | Executable migration/RLS verification harness (sections A–N, one per security claim area). |
@@ -68,7 +68,7 @@ intentionally avoided.
 | 3 | Goal Understanding & Plan Building | `src/features/planning` + `src/lib/ai` (DeepSeek) |
 | 4 | Seasons & Milestones — **shipped in Stage 07** | `src/features/seasons` + `src/server/seasons` + migration 0005 |
 | 5 | First-run experience — **shipped in Stage 08** | onboarding step 6 + `/app/seasons/new/own?first=1` prefill + `create_season_with_content()` RPC + `/app/now?welcome=` banner; migration 0006 + `src/lib/first-run.ts` |
-| 5 | Now Playing / Today's Scene — **shipped in Stage 07** | `src/features/today` + `src/app/(application)/app/now` |
+| 5 | Now Playing / Today's Scene — **shipped in Stage 07; immersive world in Stage 09** | `src/features/today` + `src/features/world` + `src/app/(application)/app/now` |
 | 6 | Progress Recording — **shipped in Stage 07** (outcome records) | `src/server/seasons/outcomes.ts` |
 | 7 | Detour — **shipped in Stage 07** | `src/features/seasons/components/activity-card.tsx` |
 | 8 | Plot Twist — **shipped in Stage 07** | `src/features/seasons/components/plot-twist-dialog.tsx` + `src/server/seasons/changes.ts` |

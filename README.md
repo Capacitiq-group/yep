@@ -10,8 +10,22 @@ circumstances change, and documents genuine progress. Users are the main
 characters of their own journeys — the application never fabricates
 achievements.
 
-**Status: Stage 08 of 20 — First-run experience & Season activation.**
+**Status: Stage 09 of 20 — Immersive 3D world foundation.**
 Yep is now a functional personal progress platform, not a shell:
+
+- **Now Playing opens into a world (Stage 09).** The daily space is a
+  real, interactive 3D environment built with React Three Fiber: the
+  active Season is a path through a stylised landscape, milestones are
+  destinations (reached / next / ahead) along it, open activities are
+  objects beside it, and what's out of your hands rests at the Waiting
+  Shore. Every object comes from real records — selecting one opens a
+  contextual panel wired to the same systems as everywhere else (the
+  four honest outcomes, Detour, Waiting Room), the camera is a
+  deliberately constrained orbit (mouse, touch and keyboard), and the
+  page stays fully usable without WebGL through an equivalent flat
+  view. Reduced motion stills the whole world. Details:
+  [`docs/IMMERSIVE-EXPERIENCE.md`](docs/IMMERSIVE-EXPERIENCE.md) and
+  [ADR-0010](docs/decisions/0010-immersive-3d-world.md).
 
 - **The first-time journey is connected (Stage 08).** Onboarding now
   asks one optional question — "what would you like to work on first?"
@@ -59,6 +73,7 @@ Season. Details in [`docs/SEASONS.md`](docs/SEASONS.md) and
 | --- | --- |
 | Framework | Next.js 16 (App Router) + React 19, strict TypeScript |
 | Styling | Tailwind CSS v4 + design-token layer (`src/app/globals.css`) |
+| 3D world | React Three Fiber 9 + three.js r188 (client-only dynamic import; see `docs/IMMERSIVE-EXPERIENCE.md`) |
 | Fonts | Nunito (body), Montserrat (display) via `next/font` |
 | Database / Auth / Storage | Supabase (free tier, RLS as permission boundary) |
 | Email | Supabase Auth emails (templates in `docs/SUPABASE-SETUP.md`); Resend boundary prepared |

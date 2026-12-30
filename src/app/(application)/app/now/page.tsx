@@ -21,8 +21,10 @@ import { WelcomeBanner } from "@/features/today/components/welcome-banner";
 import { resolveNowWelcomeParam, type NowWelcomeKind } from "@/lib/first-run";
 import { ActivityCard } from "@/features/seasons/components/activity-card";
 import { getSeasonCategory } from "@/features/seasons/types";
+import { WorldExperience } from "@/features/world/components/world-experience";
 import { formatSceneHeading, formatShortDate } from "@/lib/utils/dates";
 import { getNowPlayingData } from "@/server/seasons/now-playing";
+import { getWorldData } from "@/server/seasons/world";
 import { getProfile } from "@/server/auth/profile-service";
 import { requireUser } from "@/server/auth/session";
 
@@ -35,7 +37,18 @@ export const metadata = {
 };
 
 /**
- * Now Playing (Stage 07 §16, Stage 08 §6) — the daily progress space.
+ * Now Playing (Stage 07 §16, Stage 08 §6, Stage 09) — the daily progress space.
+ *
+ * Stage 09 makes it an immersive world: the environment is the primary
+ * experience — a real 3D place built from the ACTIVE Season's real
+ * records, where milestones are destinations, open activities are
+ * objects on the path, and the Waiting Shore holds what's out of your
+ * hands. Selecting anything opens contextual panels wired to the same
+ * systems as everywhere else (outcomes, Detour, Waiting Room). The
+ * page below the world keeps the honest supporting sections
+ * (Scene, lists, gentle proof) so nothing regressed and nothing
+ * depends on WebGL being available.
+ *
  * Answers the five honest questions (what am I working towards, what
  * matters today, what can I realistically do, what progress have I
  * made, what is waiting) from real records only, with capped lists so
@@ -61,6 +74,7 @@ export default async function NowPlayingPage({
       .split(/\s+/)[0] ?? "there";
 
   const data = await getNowPlayingData(user.id, profile?.timezone);
+  const world = await getWorldData(user.id, profile?.timezone);
 
   const welcomeKind: NowWelcomeKind | null = resolveNowWelcomeParam(params.welcome);
 
@@ -112,6 +126,19 @@ export default async function NowPlayingPage({
           />
 
         ) : null}
+
+        {/* ── Your world — the immersive environment (Stage 09) ───── */}
+        <section aria-labelledby="world-heading" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="world-heading" className="font-display text-h3 font-bold text-ink">
+              Your world, right now
+            </h2>
+            <p className="text-sm text-ink-secondary">
+              Where you are, what&apos;s ahead, and what&apos;s waiting — the honest map.
+            </p>
+          </div>
+          <WorldExperience data={world} />
+        </section>
 
         {/* ── Today's Scene ──────────────────────────────────────────── */}
         <SceneCard
