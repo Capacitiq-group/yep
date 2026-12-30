@@ -23,6 +23,8 @@ import { appNavItems } from "@/config/navigation";
 import { timelineEventMeta } from "@/features/seasons/lifecycle";
 import { requireUser } from "@/server/auth/session";
 import { formatSceneHeading, formatShortDate } from "@/lib/utils/dates";
+import { parseStoryFilters } from "@/features/insights/story-filters";
+import { listSeasons } from "@/server/seasons/service";
 import { listTimeline } from "@/server/seasons/story";
 
 export const instant = false;
@@ -63,7 +65,13 @@ export default async function StoryPage({
   const query = await searchParams;
   const page = typeof query.page === "string" && /^\d+$/.test(query.page) ? Math.max(1, Number(query.page)) : 1;
 
-  const timeline = await listTimeline(user.id, page, 30);
+  const filters = parseStoryFilters(query);
+  const filtered = Object.values(filters).some(Boolean);
+  const timeline = await listTimeline(user.id, page, 30, filters);
+  const seasons = await listSeasons(user.id);
+  const pageHref = (p: number) =>
+    `/app/story?${new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), page: String(p) })}`;
+  const field = "rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink";
   const today = new Date().toISOString().slice(0, 10);
 
   // Group events by day for a calm, readable timeline.
@@ -88,7 +96,25 @@ export default async function StoryPage({
           }
         />
 
-        {timeline.events.length === 0 ? (
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <input name="q" defaultValue={filters.q} placeholder="Search your story" aria-label="Search" className={field} />
+          <select name="season" defaultValue={filters.season} aria-label="Season" className={field}>
+            <option value="">All Seasons</option>
+            {seasons.map(({ season }) => (<option key={season.id} value={season.id}>{season.title}</option>))}
+          </select>
+          <select name="type" defaultValue={filters.type} aria-label="Event type" className={field}>
+            <option value="">All events</option>
+            {Object.entries(timelineEventMeta).map(([value, m]) => (<option key={value} value={value}>{m.label}</option>))}
+          </select>
+          <input type="date" name="from" defaultValue={filters.from} aria-label="From date" className={field} />
+          <input type="date" name="to" defaultValue={filters.to} aria-label="To date" className={field} />
+          <button type="submit" className={buttonStyles("secondary", "sm")}>Filter</button>
+          {filtered ? <Link href="/app/story" className="text-sm font-bold text-accent-strong">Clear</Link> : null}
+        </form>
+
+        {timeline.events.length === 0 && filtered ? (
+          <p className="text-ink-secondary">No recorded moments match these filters.</p>
+        ) : timeline.events.length === 0 ? (
           <Card tone="featured">
             <EmptyState
               icon={BookOpen}
@@ -139,6 +165,7 @@ export default async function StoryPage({
                           </div>
                           <p className="mt-1.5 pl-10 text-sm leading-relaxed text-ink-secondary">
                             {seasonTitle ? <span className="font-bold text-ink">{seasonTitle}</span> : null}
+                            {event.seasonId ? (<Link href={`/app/seasons/${event.seasonId}`} className="ml-2 underline">Open Season</Link>) : null}
                             {activityTitle ? (
                               <>
                                 {seasonTitle ? " — " : ""}
@@ -167,14 +194,14 @@ export default async function StoryPage({
 
             <div className="flex items-center justify-between">
               {page > 1 ? (
-                <Link href={`/app/story?page=${page - 1}`} className={buttonStyles("secondary", "sm")}>
+                <Link href={pageHref(page - 1)} className={buttonStyles("secondary", "sm")}>
                   Newer
                 </Link>
               ) : (
                 <span />
               )}
               {timeline.hasNextPage ? (
-                <Link href={`/app/story?page=${page + 1}`} className={buttonStyles("secondary", "sm")}>
+                <Link href={pageHref(page + 1)} className={buttonStyles("secondary", "sm")}>
                   Older
                 </Link>
               ) : (

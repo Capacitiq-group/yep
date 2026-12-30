@@ -31,9 +31,16 @@ export const metadata = {
  * full records. Saved Stage 06 template selections that haven't become
  * Seasons yet surface here with their honest one-click start.
  */
-export default async function SeasonsPage() {
+export default async function SeasonsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
   const user = await requireUser("/app/seasons");
-  const summaries = await listSeasons(user.id);
+  const all = await listSeasons(user.id);
+  const chosen = status && Object.hasOwn(seasonStatusMeta, status) ? (status as SeasonStatus) : null;
+  const summaries = chosen ? all.filter((entry) => entry.season.status === chosen) : all;
   const pendingSelections = await listPendingSelections(user.id);
 
   const current = summaries.filter((entry) => ACTIVE_SEASON_STATUSES.includes(entry.season.status));
@@ -58,7 +65,19 @@ export default async function SeasonsPage() {
           }
         />
 
-        {!hasAny ? (
+        {all.length > 0 ? (
+          <nav aria-label="Filter Seasons by state" className="flex flex-wrap gap-2">
+            <Link href="/app/seasons" aria-current={!chosen ? "page" : undefined} className={buttonStyles(!chosen ? "primary" : "secondary", "sm")}>All</Link>
+            {(Object.keys(seasonStatusMeta) as SeasonStatus[]).map((key) => (
+              <Link key={key} href={`/app/seasons?status=${key}`} aria-current={chosen === key ? "page" : undefined} className={buttonStyles(chosen === key ? "primary" : "secondary", "sm")}>
+                {seasonStatusMeta[key].label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+        {chosen && summaries.length === 0 ? <p className="text-ink-secondary">No Seasons in this state.</p> : null}
+
+        {!hasAny && !chosen ? (
           <Card tone="featured">
             <EmptyState
               icon={Map}
@@ -167,6 +186,8 @@ interface SeasonGroupProps {
     season: {
       id: string;
       title: string;
+      description: string | null;
+      outcome: string | null;
       status: SeasonStatus;
       category: ReturnType<typeof getSeasonCategory>["id"];
       customCategory: string | null;
@@ -214,6 +235,10 @@ function SeasonGroup({ id, heading, description, items }: SeasonGroupProps) {
                 Started {formatShortDate(season.startDate)}
                 {season.targetDate ? ` · aiming for ${formatShortDate(season.targetDate)}` : " · no fixed date"}
               </p>
+
+              {season.outcome || season.description ? (
+                <p className="mt-2 line-clamp-2 text-sm text-ink">{season.outcome || season.description}</p>
+              ) : null}
 
               <div className="mt-4 flex flex-col gap-2">
                 {milestoneCount > 0 ? (

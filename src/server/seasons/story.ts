@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import type { StoryFilters } from "@/features/insights/story-filters";
 import type { TimelineEvent, TimelineEventType } from "@/features/seasons/types";
 
 /**
@@ -23,17 +24,27 @@ export interface TimelinePage {
 export async function listTimeline(
   userId: string,
   page = 1,
-  pageSize = 30
+  pageSize = 30,
+  filters?: StoryFilters
 ): Promise<TimelinePage> {
   const supabase = await createClient();
   const safePage = Math.max(1, Math.floor(page));
   const safeSize = Math.min(100, Math.max(5, Math.floor(pageSize)));
   const from = (safePage - 1) * safeSize;
 
-  const { data, error, count } = await supabase
+  let query = supabase
     .from("timeline_events")
     .select("id, season_id, event_type, metadata, occurred_at", { count: "exact" })
-    .eq("user_id", userId)
+    .eq("user_id", userId);
+  if (filters?.season) query = query.eq("season_id", filters.season);
+  if (filters?.type) query = query.eq("event_type", filters.type);
+  if (filters?.from) query = query.gte("occurred_at", `${filters.from}T00:00:00Z`);
+  if (filters?.to) query = query.lte("occurred_at", `${filters.to}T23:59:59.999Z`);
+  if (filters?.q) {
+    const keys = ["season_title", "activity_title", "milestone_title", "note", "plot_twist"];
+    query = query.or(keys.map((k) => `metadata->>${k}.ilike.%${filters.q}%`).join(","));
+  }
+  const { data, error, count } = await query
     .order("occurred_at", { ascending: false })
     .range(from, from + safeSize - 1);
 
